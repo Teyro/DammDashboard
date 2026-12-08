@@ -39,7 +39,7 @@ async function foto(name, hash, { breite = 1400, dunkel = false, mitKeks = true 
   if (mitKeks) await cdp("Network.setCookie", { name: "dd_sitzung", value: token, url: basis });
   await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dunkel ? "dark" : "light" }] });
   await cdp("Emulation.setDeviceMetricsOverride", { width: breite, height: 900, deviceScaleFactor: breite < 600 ? 2 : 1, mobile: breite < 600 });
-  await cdp("Page.navigate", { url: `${basis}/#${hash}` });
+  await cdp("Page.navigate", { url: `${basis}/?bild=${name}#${hash}` }); // eigene URL je Foto: sonst nur Hash-Wechsel ohne Neuladen
   await pause(3500);
   const { result } = await cdp("Page.getLayoutMetrics");
   const hoehe = Math.min(4000, Math.ceil(result.cssContentSize.height));
