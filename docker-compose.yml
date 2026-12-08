@@ -1,0 +1,21 @@
+# Synology Container Manager → Projekt → Erstellen → diesen Inhalt einfügen.
+services:
+  dammdashboard:
+    image: ghcr.io/teyro/dammdashboard:latest
+    container_name: dammdashboard
+    restart: unless-stopped
+    ports:
+      - "8080:8080"          # links den Port eintragen, auf den der Reverse-Proxy zeigt
+    environment:
+      DASHBOARD_URL: https://dashboard.sonnenfleckenentferner.de   # wichtig für Passkeys
+      ERSTER_BENUTZER: admin
+      # ERSTES_PASSWORT: ...  # leer lassen → steht beim ersten Start im Protokoll des Containers
+      # Optional, sonst in der Oberfläche unter Einstellungen → Nextcloud:
+      # NEXTCLOUD_SERVER: https://nextcloud.teyro.synology.me
+      # NEXTCLOUD_BENUTZER: clevertouch
+      # NEXTCLOUD_PASSWORT: ...
+    volumes:
+      - daten:/daten         # Benutzer, Passkeys, Einstellungen, Verlauf, App-Symbole
+
+volumes:
+  daten:                   # benanntes Volume: gehört automatisch dem Container-Benutzer
