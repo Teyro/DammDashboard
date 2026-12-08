@@ -358,7 +358,7 @@ function boardsSeite() {
   const zeilen = Z.D.boards.filter((b) => passtBoard(b.i)).map((b) => {
     const x = k.proBoard.get(b.i) || { an: 0, app: 0, tage: 0, starts: 0, apps: new Map(), ea: [], la: [] };
     const top = [...x.apps.entries()].sort((a, c) => c[1] - a[1]).slice(0, 3).map(([ai]) => ai);
-    return { b, board: b.board, haus: b.haus, klasse: b.klasse, version: b.version, erstellt: b.erstellt, tage: x.tage, an: x.tage ? x.an / x.tage : 0, app: x.tage ? x.app / x.tage : 0, leer: x.an ? (x.an - x.app) / x.an : 0, starts: x.starts, ea: mittel(x.ea), la: mittel(x.la), top };
+    return { b, board: b.board, haus: b.haus, klasse: b.klasse, version: b.version, erstellt: b.erstellt, tage: x.tage, an: x.tage ? x.an / x.tage : 0, app: x.tage ? x.app / x.tage : 0, leer: x.an ? Math.max(0, x.an - x.app) / x.an : 0, starts: x.starts, ea: mittel(x.ea), la: mittel(x.la), top };
   });
   const spalten = [["board", "Board"], ["haus", "Haus"], ["klasse", "Klasse"], ["erstellt", "Gemeldet"], ["version", "Launcher"], ["tage", "Tage an", 1], ["an", "Ø an", 1], ["app", "Ø App-Zeit", 1], ["leer", "Leerlauf", 1], ["ea", "Ø ein", 1], ["la", "Ø aus", 1], ["top", "Top-Apps"]];
   sortieren(zeilen, "boards");

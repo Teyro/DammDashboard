@@ -97,6 +97,8 @@ select { appearance: none; padding-right: 32px; background-image: linear-gradien
 .kachel .titel { font-size: 13px; color: var(--tinte2); font-weight: 600; }
 .kachel .wert { font-size: 26px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
 .kachel .wert .symbol { width: 30px; height: 30px; }
+.kachel .wert:has(.symbol) { font-size: 20px; }
+main > .karte { margin-bottom: 14px; }
 .kachel .fuss { font-size: 13px; color: var(--tinte2); margin-top: 4px; }
 .delta { font-size: 12px; font-weight: 600; color: var(--tinte2); background: var(--flaeche); border-radius: 999px; padding: 1px 7px; margin-left: 4px; white-space: nowrap; }
 

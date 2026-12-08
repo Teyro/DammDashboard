@@ -13,7 +13,7 @@ export function beispielDateien(jetzt = Date.now()) {
       const d = new Date(jetzt - i * 864e5), wt = d.getUTCDay();
       if (wt === 0 || wt === 6) continue;
       const an = 260 + ((bi * 37 + i * 11) % 140), faktor = 0.35 + ((bi * 13 + i * 7) % 50) / 100;
-      const appListe = APPS.filter((_, ai) => (ai + bi + i) % 3 !== 0).map(([name, paket], ai) => ({ name, paket, minuten: Math.round((an * faktor) / (ai + 1.4)), starts: 1 + ((ai + i) % 6) }));
+      const appListe = APPS.filter((_, ai) => (ai + bi + i) % 3 !== 0).map(([name, paket], ai) => ({ name, paket, minuten: Math.round((an * faktor) / (ai + 1.4) / 2.6), starts: 1 + ((ai + i) % 6) }));
       const ea = Date.parse(tag(i) + "T06:" + String(30 + bi * 3).padStart(2, "0") + ":00Z");
       tage.push({ datum: tag(i), anMinuten: an, appMinuten: appListe.reduce((s, a) => s + a.minuten, 0), erstesAn: ea, letztesAus: ea + an * 60_000, appListe });
     }
