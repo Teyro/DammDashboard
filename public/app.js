@@ -250,7 +250,7 @@ function statusBoard(b) {
 
 // ================================================================ Rahmen
 function rahmen(aktiv, ...inhalt) {
-  const nav = [["uebersicht", "Übersicht"], ["boards", "Boards"], ["apps", "Apps"], ["sperren", "App-Sperren"], ["einstellungen", "Einstellungen"]];
+  const nav = [["uebersicht", "Übersicht"], ["haeuser", "Häuser"], ["boards", "Boards"], ["apps", "Apps"], ["sperren", "App-Sperren"], ["einstellungen", "Einstellungen"]];
   beimGroessewechsel.clear();
   tipWeg();
   $("#wurzel").replaceChildren(
@@ -350,6 +350,48 @@ let tagIndex = null;
 function tagVon(b, d) {
   if (!tagIndex || tagIndex.D !== Z.D) { tagIndex = new Map(); tagIndex.D = Z.D; for (const t of Z.D.tage) tagIndex.set(t.b + "|" + t.datum, t); }
   return tagIndex.get(b + "|" + d);
+}
+
+// ================================================================ Häuser: jede Klasse als Kachel mit Ampel-Punkt
+/** grün = meldet sich gerade (Board ist an), gelb = heute/letzte Tage, rot = länger still */
+function punkt(b) {
+  const min = (Date.now() - (b.erstellt || 0)) / 6e4;
+  if (b.erstellt && min < 90) return ["gut", "gerade an"];
+  if (b.erstellt && min < 72 * 60) return ["warn", `zuletzt vor ${min < 1440 ? Math.round(min / 60) + " h" : Math.round(min / 1440) + " T."}`];
+  return ["krit", b.erstellt ? `seit ${Math.round(min / 1440)} Tagen still` : "nie gemeldet"];
+}
+function haeuserSeite() {
+  const heute = iso(new Date());
+  const boards = Z.D.boards.filter((b) => !Z.filter.haus || b.haus === Z.filter.haus);
+  const haeuser = [...new Set(boards.map((b) => b.haus))].sort(vergleich);
+  const an = boards.filter((b) => punkt(b)[0] === "gut").length;
+  const klasseKachel = (b) => {
+    const [st, text] = punkt(b), t = tagVon(b.i, heute);
+    const top = t ? [...t.apps].sort((x, y) => y[1] - x[1])[0] : null;
+    return h("a", { class: "klassen-kachel", href: "#board/" + b.i, title: b.board },
+      h("div", { class: "kk-kopf" }, h("i", { class: "punkt " + st, "aria-hidden": "true" }), h("b", null, b.klasse || b.board), h("span", { class: "klein" }, b.klasse ? b.board : "")),
+      h("div", { class: `klein st ${st}` }, text),
+      t ? h("div", { class: "kk-werte" },
+        h("span", null, h("span", { class: "leise" }, "an "), dauer(t.an)),
+        h("span", null, h("span", { class: "leise" }, "Apps "), dauer(t.app)),
+        h("span", null, h("span", { class: "leise" }, "seit "), uhr(t.ea)))
+        : h("div", { class: "kk-werte leise" }, "heute noch nicht an"),
+      top ? h("div", { class: "kk-app" }, appSymbol(top[0]), h("span", null, appName(top[0])), h("span", { class: "leise" }, dauer(top[1]))) : null,
+      D_alt(b) ? h("div", { class: "klein st warn" }, `▲ Launcher ${b.version}`) : null);
+  };
+  rahmen("haeuser",
+    filterLeiste(false),
+    fehlerHinweis(),
+    h("div", { class: "kacheln" },
+      kachel("Gerade an", `${an} / ${boards.length}`, "Boards, die sich in den letzten 90 Minuten gemeldet haben"),
+      kachel("Heute an", String(boards.filter((b) => tagVon(b.i, heute)).length), datumLang(heute))),
+    h("div", { class: "legende" }, h("span", null, h("i", { class: "punkt gut" }), "gerade an"), h("span", null, h("i", { class: "punkt warn" }), "letzte 3 Tage"), h("span", null, h("i", { class: "punkt krit" }), "länger still")),
+    h("div", { class: "haeuser" }, haeuser.map((haus) => {
+      const liste = boards.filter((b) => b.haus === haus).sort((a, b) => vergleich(a.klasse || a.board, b.klasse || b.board));
+      return h("section", { class: "karte" },
+        h("h2", null, haus), h("div", { class: "unter" }, `${liste.filter((b) => punkt(b)[0] === "gut").length} von ${liste.length} gerade an`),
+        h("div", { class: "klassen" }, liste.map(klasseKachel)));
+    })));
 }
 
 // ================================================================ Boards
@@ -834,6 +876,7 @@ function zeigen() {
   const [seite, teil] = decodeURIComponent(location.hash.slice(1)).split("/");
   try {
     switch (seite) {
+      case "haeuser": return haeuserSeite();
       case "boards": return boardsSeite();
       case "board": return boardSeite(Number(teil));
       case "apps": return appsSeite();

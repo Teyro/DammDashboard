@@ -48,6 +48,9 @@ test("anmelden, Daten, Symbol-Ersatz, Sperren, Benutzer", async () => {
   assert.ok(d.tage.length >= 7 * 9);
   assert.ok(d.apps.some((a) => a.name === "ANTON"));
   assert.equal((await api("/api/symbol/..%2Fetc")).status, 404);
+  const eigen = await api("/api/symbol/de.oejendorferdamm.dammzeit"); // Damm-Apps: eingebautes Symbol statt Play Store
+  assert.equal(eigen.status, 200);
+  assert.equal(eigen.r.headers.get("content-type"), "image/svg+xml");
 
   const s = (await api("/api/sperren")).j;
   assert.equal(s[0].ordner, "Alle");

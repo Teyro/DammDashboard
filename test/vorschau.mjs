@@ -52,6 +52,7 @@ async function foto(name, hash, { breite = 1400, dunkel = false, mitKeks = true 
 
 await foto("01-anmeldung", "", { breite: 1100, mitKeks: false });
 await foto("02-uebersicht", "uebersicht");
+await foto("03-haeuser", "haeuser");
 await foto("03-boards", "boards");
 await foto("04-board", "board/3");
 await foto("05-apps", "apps");
@@ -60,6 +61,7 @@ await foto("07-sperren", "sperren");
 await foto("08-einstellungen", "einstellungen");
 await foto("09-nextcloud", "einstellungen/nextcloud");
 await foto("10-handy", "uebersicht", { breite: 390 });
+await foto("10-handy-haeuser", "haeuser", { breite: 390 });
 await foto("11-dunkel", "uebersicht", { dunkel: true });
 sock.close(); br.kill(); srv.kill(); nc.close();
 process.exit(0);

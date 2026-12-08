@@ -238,3 +238,20 @@ table.daten tr:last-child td { border-bottom: 0; }
   .drucktitel { display: block !important; }
 }
 .drucktitel { display: none; margin-bottom: 12px; }
+
+/* ---------- Häuser */
+.haeuser { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.klassen { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 10px; }
+.klassen-kachel { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--grund); color: var(--tinte); text-decoration: none; min-width: 0; }
+.klassen-kachel:hover { outline: 2px solid var(--blau); }
+.kk-kopf { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.kk-kopf b { font-size: 18px; }
+.kk-kopf .klein { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kk-werte { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.kk-app { display: flex; align-items: center; gap: 6px; font-size: 13px; min-width: 0; }
+.kk-app span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.kk-app .symbol { width: 20px; height: 20px; border-radius: 5px; }
+.punkt { width: 12px; height: 12px; border-radius: 50%; flex: none; display: inline-block; background: var(--tinte3); }
+.punkt.gut { background: var(--gut); box-shadow: 0 0 0 3px var(--gut-grund); }
+.punkt.warn { background: var(--warn); } .punkt.krit { background: var(--krit); }
+.legende .punkt { width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; box-shadow: none; }
