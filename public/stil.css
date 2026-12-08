@@ -255,3 +255,58 @@ table.daten tr:last-child td { border-bottom: 0; }
 .punkt.gut { background: var(--gut); box-shadow: 0 0 0 3px var(--gut-grund); }
 .punkt.warn { background: var(--warn); } .punkt.krit { background: var(--krit); }
 .legende .punkt { width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; box-shadow: none; }
+
+/* ---------- Versionen */
+.versionen th.app-kopf { text-align: center; min-width: 84px; }
+.versionen th.app-kopf .symbol { display: block; margin: 0 auto 4px; }
+.versionen th.app-kopf span { font-size: 12px; }
+.versionen td.v { text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; }
+.versionen td.v.gut { color: var(--gut); background: var(--gut-grund); }
+.versionen td.v.warn { color: var(--warn); background: var(--warn-grund); }
+.versionen td.v.fehlt { color: var(--tinte3); }
+.app-versionen { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.av { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--grund); }
+.av.warn { background: var(--warn-grund); }
+.av .symbol { width: 36px; height: 36px; border-radius: 9px; }
+
+/* ---------- Mitteilungen */
+.werkzeug { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px; border: 1px solid var(--linie); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--grund); }
+.werkzeug button { min-width: 34px; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--linie); background: var(--karte); cursor: pointer; font-size: 14px; }
+.werkzeug button:hover { border-color: var(--blau); }
+.werkzeug button.farbe { min-width: 26px; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid var(--karte); box-shadow: 0 0 0 1px var(--linie); }
+.werkzeug .trenner { width: 1px; height: 22px; background: var(--linie); margin: 0 4px; }
+.editor { min-height: 160px; max-height: 420px; overflow: auto; padding: 12px 14px; border: 1px solid var(--linie); border-radius: 0 0 12px 12px; background: var(--karte); font-size: 17px; line-height: 1.45; }
+.editor:focus { outline: 2px solid var(--blau); outline-offset: -1px; }
+.editor:empty::before { content: attr(data-leer); color: var(--tinte3); }
+.editor h2, .m-text h2, .mv-text h2 { font-size: 1.5em; margin: .2em 0; }
+.editor p, .m-text p, .mv-text p { margin: .3em 0; }
+.abstand { margin-top: 16px; }
+.ziel-haus { margin: 6px 0 2px; }
+.zeitwahl { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.zeitwahl label { display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; color: var(--tinte2); }
+.zeitwahl select, .zeitwahl input[type=datetime-local], .auft-unten .knopf, .klein-wahl { padding: 6px 10px; border-radius: 10px; border: 1px solid var(--linie); background: var(--karte); }
+.haken { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.meldung-vorschau { background: #1c1e21; color: #fff; border-radius: 18px; padding: 18px 20px; box-shadow: 0 8px 30px rgba(0, 0, 0, .25); border: 4px solid transparent; }
+.meldung-vorschau.wichtig { border-color: #e01e3c; }
+.mv-kopf { display: flex; justify-content: space-between; font-size: 13px; color: #a0a6ae; margin-bottom: 8px; }
+.mv-titel { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+.mv-text { font-size: 18px; line-height: 1.45; background: #fff; color: #1f2124; border-radius: 12px; padding: 12px 14px; }
+.mv-fuss { display: flex; justify-content: flex-end; margin-top: 12px; }
+.mv-ok { background: #e01e3c; color: #fff; padding: 6px 22px; border-radius: 999px; font-weight: 700; }
+.meldungen { display: grid; gap: 10px; }
+.meldung { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--grund); border-left: 4px solid var(--blau); }
+.meldung.wichtig { border-left-color: var(--krit); }
+.m-kopf { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.meldung .knopf { justify-self: start; }
+
+/* ---------- Aufteilung */
+.auft-summe { margin: 6px 0 14px; padding: 10px 12px; border-radius: 12px; background: var(--grund); }
+.auft-jahrgang { margin-top: 12px; }
+.auft-klasse { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--grund); border: 2px solid transparent; }
+.auft-klasse.aktiv { border-color: var(--krit); background: var(--krit-grund); }
+.tage.stunden { display: flex; gap: 4px; flex-wrap: wrap; }
+.tage.stunden button { width: 30px; height: 30px; }
+.auft-klasse .tage.stunden button.an { background: var(--krit); border-color: var(--krit); }
+.auft-unten { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ziele input[type=date] { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--linie); background: var(--karte); }
+@media print { .werkzeug, .editor { display: none; } }

@@ -17,7 +17,9 @@ export function beispielDateien(jetzt = Date.now()) {
       const ea = Date.parse(tag(i) + "T06:" + String(30 + bi * 3).padStart(2, "0") + ":00Z");
       tage.push({ datum: tag(i), anMinuten: an, appMinuten: appListe.reduce((s, a) => s + a.minuten, 0), erstesAn: ea, letztesAus: ea + an * 60_000, appListe });
     }
-    dateien.set(`Statistik/${haus}/${board}/nutzung.json`, JSON.stringify({ format: 2, board, kennung: "k" + bi, version: bi === 5 ? "26.12.7" : "26.12.10", erstellt: jetzt - (bi === 6 ? 5 * 864e5 : bi * 40 * 60_000), haus, klasse, tage }));
+    dateien.set(`Statistik/${haus}/${board}/nutzung.json`, JSON.stringify({ format: 2, board, kennung: "k" + bi, version: bi === 5 ? "26.12.7" : "26.12.10", erstellt: jetzt - (bi === 6 ? 5 * 864e5 : bi * 40 * 60_000), haus, klasse, tage,
+      dammApps: [["DammLauncher", "dammlauncher", bi === 5 ? "26.12.7" : "26.12.11"], ["DammBoard", "dammboard", bi === 2 ? "26.12.7" : "26.12.8"], ["DammTable", "dammtable", "26.12.7.4"], ["DammZeit", "dammzeit", "2.3.0"]]
+        .concat(bi % 2 ? [["DammZahlen", "dammzahlen", "0.2.3"]] : []).map(([name, n, version]) => ({ paket: "de.oejendorferdamm." + n, name, version, code: 1 })) }));
   });
   dateien.set("DammLauncher/Alle/sperren.json", JSON.stringify({ format: 1, stand: jetzt - 864e5, regeln: [{ paket: "com.google.android.youtube", name: "YouTube", tage: [1, 2, 3, 4, 5], von: "13:30", bis: "18:00" }] }));
   return dateien;

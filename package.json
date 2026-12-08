@@ -1,6 +1,6 @@
 {
   "name": "dammdashboard",
-  "version": "26.12.10",
+  "version": "26.12.11",
   "description": "Statistik und App-Sperren der Schul-Boards (DammLauncher) aus der Nextcloud",
   "license": "GPL-3.0-or-later",
   "type": "module",

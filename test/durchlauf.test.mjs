@@ -68,6 +68,41 @@ test("anmelden, Daten, Symbol-Ersatz, Sperren, Benutzer", async () => {
   assert.match((await api("/api/einstellungen/test", { methode: "POST", body: {} })).j.text, /4 Häuser, 7 Boards/);
   assert.equal((await api("/api/passkey/neu/start", { methode: "POST", body: {} })).j.rp.id, "127.0.0.1");
 
+  // Mitteilungen: gesäubert in DammLauncher/meldungen.json
+  const jetzt = Date.now();
+  const m = await api("/api/meldungen", { methode: "POST", body: { titel: "Test", html: '<b>Pause</b><script>x</script>', von: jetzt, bis: jetzt + 600e3, ziele: ["haus:Haus 1"] } });
+  assert.equal(m.status, 200);
+  const md = JSON.parse(dateien.get("DammLauncher/meldungen.json"));
+  assert.equal(md.meldungen[0].html, "<b>Pause</b>");
+  assert.equal(md.meldungen[0].autor, "Verwaltung");
+  assert.equal((await api("/api/meldungen", { methode: "POST", body: { html: "x", von: jetzt, bis: jetzt - 1, ziele: ["alle"] } })).status, 400);
+  await api(`/api/meldungen/${md.meldungen[0].id}/beenden`, { methode: "POST", body: {} });
+  assert.ok(JSON.parse(dateien.get("DammLauncher/meldungen.json")).meldungen[0].bis <= Date.now());
+
+  // Aufteilung: DammLauncher/aufteilung.json für DammTable
+  const heute = new Date().toISOString().slice(0, 10);
+  const a = await api("/api/aufteilung", { methode: "POST", body: { datum: heute, klassen: { "2A": { stunden: [3, 4] }, "VSK a": { stunden: [1] } } } });
+  assert.equal(a.status, 200);
+  assert.deepEqual(JSON.parse(dateien.get("DammLauncher/aufteilung.json")).tage[heute], { "2a": { stunden: [3, 4], jahrgang: false } });
+  assert.ok(a.j.klassen.some((k) => k.klasse === "2a" && k.haus === "Haus 2"));
+  assert.equal((await api("/api/aufteilung", { methode: "POST", body: { datum: "../x", klassen: {} } })).status, 400);
+
+  // Versionen der Damm-Apps aus der Statistik
+  const dv = (await api("/api/daten")).j;
+  assert.ok(dv.boards.every((b) => b.apps.some((x) => x.paket === "de.oejendorferdamm.dammboard")));
+
+  // Rolle „Vertretungsplan“: nur Aufteilung und eigenes Konto
+  assert.equal((await api("/api/benutzer", { methode: "POST", body: { benutzer: "vp", name: "VPlan", passwort: "12345678", rolle: "vplan" } })).status, 200);
+  const adminKeks = keks;
+  assert.equal((await api("/api/login", { methode: "POST", body: { benutzer: "vp", passwort: "12345678" } })).status, 200);
+  assert.equal((await api("/api/ich")).j.rolle, "vplan");
+  assert.equal((await api("/api/aufteilung")).status, 200);
+  for (const [pfad, methode] of [["/api/daten", "GET"], ["/api/meldungen", "GET"], ["/api/benutzer", "GET"], ["/api/einstellungen", "GET"], ["/api/sperren", "GET"]]) assert.equal((await api(pfad, { methode })).status, 403, pfad);
+  assert.equal((await api("/api/benutzer", { methode: "POST", body: { benutzer: "boese", passwort: "12345678" } })).status, 403);
+  assert.equal((await api("/api/konto", { methode: "POST", body: { rolle: "verwaltung" } })).status, 200);
+  assert.equal((await api("/api/ich")).j.rolle, "vplan", "eigene Rolle nicht änderbar");
+  keks = adminKeks;
+
   assert.equal((await api("/api/abmelden", { methode: "POST", body: {} })).status, 200);
   assert.equal((await api("/api/daten")).status, 401);
   assert.equal((await api("/api/login", { methode: "POST", body: { benutzer: "BEA", passwort: "12345678" } })).status, 200);

@@ -3,6 +3,7 @@
 
 // ================================================================ Grundlagen
 const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 function h(tag, attrs, ...kinder) {
   const el = document.createElement(tag);
   setze(el, attrs);
@@ -253,7 +254,8 @@ function statusBoard(b) {
 
 // ================================================================ Rahmen
 function rahmen(aktiv, ...inhalt) {
-  const nav = [["uebersicht", "Übersicht"], ["haeuser", "Häuser"], ["boards", "Boards"], ["apps", "Apps"], ["sperren", "App-Sperren"], ["einstellungen", "Einstellungen"]];
+  const nav = istVplan() ? [["aufteilung", "Aufteilung"], ["einstellungen", "Einstellungen"]]
+    : [["uebersicht", "Übersicht"], ["haeuser", "Häuser"], ["boards", "Boards"], ["apps", "Apps"], ["versionen", "Versionen"], ["meldungen", "Mitteilungen"], ["aufteilung", "Aufteilung"], ["sperren", "App-Sperren"], ["einstellungen", "Einstellungen"]];
   beimGroessewechsel.clear();
   tipWeg();
   $("#wurzel").replaceChildren(
@@ -297,6 +299,7 @@ function uebersicht() {
   for (const b of gefiltert) {
     const std = (Date.now() - b.erstellt) / 36e5;
     if (std > 72) hinweise.push([h("span", { class: "st krit" }, "✕"), `${b.board} (${b.haus}) meldet sich seit ${Math.round(std / 24)} Tagen nicht.`, b]);
+    else if (veraltet(b).length) hinweise.push([h("span", { class: "st warn" }, "▲"), `${b.board}: ${veraltet(b).map((a) => `${a.name} ${a.version} (neu: ${a.neu})`).join(", ")}.`, b]);
     else if (D_alt(b)) hinweise.push([h("span", { class: "st warn" }, "▲"), `${b.board} hat noch DammLauncher ${b.version} (neu: ${Z.D.neuesteVersion}).`, b]);
   }
   for (const [bi, x] of k.proBoard) {
@@ -368,6 +371,7 @@ function haeuserSeite() {
   const boards = Z.D.boards.filter((b) => !Z.filter.haus || b.haus === Z.filter.haus);
   const haeuser = [...new Set(boards.map((b) => b.haus))].sort(vergleich);
   const an = boards.filter((b) => punkt(b)[0] === "gut").length;
+  const apps = dammApps();
   const klasseKachel = (b) => {
     const [st, text] = punkt(b), t = tagVon(b.i, heute);
     const top = t ? [...t.apps].sort((x, y) => y[1] - x[1])[0] : null;
@@ -380,7 +384,7 @@ function haeuserSeite() {
         h("span", null, h("span", { class: "leise" }, "seit "), uhr(t.ea)))
         : h("div", { class: "kk-werte leise" }, "heute noch nicht an"),
       top ? h("div", { class: "kk-app" }, appSymbol(top[0]), h("span", null, appName(top[0])), h("span", { class: "leise" }, dauer(top[1]))) : null,
-      D_alt(b) ? h("div", { class: "klein st warn" }, `▲ Launcher ${b.version}`) : null);
+      (() => { const alt = veraltet(b, apps); return alt.length ? h("div", { class: "klein st warn", title: alt.map((a) => `${a.name} ${a.version} → ${a.neu}`).join("\n") }, `▲ ${alt.length === 1 ? alt[0].name + " veraltet" : alt.length + " Apps veraltet"}`) : D_alt(b) ? h("div", { class: "klein st warn" }, `▲ Launcher ${b.version}`) : null; })());
   };
   const leiste = filterLeiste(false);
   leiste.firstChild.remove(); // Zeitraum gilt hier nicht – die Seite zeigt immer heute
@@ -397,6 +401,226 @@ function haeuserSeite() {
         h("h2", null, haus), h("div", { class: "unter" }, `${liste.filter((b) => punkt(b)[0] === "gut").length} von ${liste.length} gerade an`),
         h("div", { class: "klassen" }, liste.map(klasseKachel)));
     })));
+}
+
+// ================================================================ Versionen der Damm-Apps
+const DAMM_REIHE = ["dammlauncher", "dammboard", "dammtable", "dammzeit", "dammzahlen", "dammblitz", "dammkeyboard", "dammapp"].map((n) => "de.oejendorferdamm." + n);
+/** Alle gemeldeten Damm-Apps mit neuester Version (F-Droid, sonst die höchste gemeldete) */
+function dammApps() {
+  const m = new Map();
+  for (const b of Z.D.boards) for (const a of b.apps || []) {
+    const x = m.get(a.paket) || { paket: a.paket, name: a.name, neu: Z.D.neueste?.[a.paket] || "", hoechste: "" };
+    if (versionWert(a.version) > versionWert(x.hoechste)) x.hoechste = a.version;
+    m.set(a.paket, x);
+  }
+  for (const x of m.values()) if (!x.neu || versionWert(x.hoechste) > versionWert(x.neu)) x.neu = x.hoechste;
+  return [...m.values()].sort((a, b) => ((DAMM_REIHE.indexOf(a.paket) + 99) % 99) - ((DAMM_REIHE.indexOf(b.paket) + 99) % 99) || vergleich(a.name, b.name));
+}
+/** Damm-Apps dieses Boards, die älter als die neueste sind */
+function veraltet(b, liste = dammApps()) {
+  const neu = new Map(liste.map((x) => [x.paket, x.neu]));
+  return (b.apps || []).filter((a) => neu.get(a.paket) && versionWert(a.version) < versionWert(neu.get(a.paket))).map((a) => ({ ...a, neu: neu.get(a.paket) }));
+}
+const dammSymbol = (paket, name) => { const ai = Z.D.apps.findIndex((a) => a.paket === paket); return ai >= 0 ? appSymbol(ai) : h("img", { class: "symbol", src: `/damm/${paket}.svg`, alt: "" }); };
+
+function versionenSeite() {
+  const liste = dammApps();
+  const boards = Z.D.boards.filter((b) => !Z.filter.haus || b.haus === Z.filter.haus).sort((a, b) => vergleich(a.haus + a.board, b.haus + b.board));
+  const mit = boards.filter((b) => b.apps?.length), ohne = boards.filter((b) => !b.apps?.length);
+  const leiste = filterLeiste(false);
+  leiste.firstChild.remove();
+  rahmen("versionen",
+    leiste,
+    fehlerHinweis(),
+    h("div", { class: "kacheln" }, liste.map((x) => {
+      const da = mit.filter((b) => b.apps.some((a) => a.paket === x.paket)), aktuell = da.filter((b) => !veraltet(b, liste).some((a) => a.paket === x.paket));
+      return h("div", { class: "kachel" }, h("div", { class: "titel" }, x.name), h("div", { class: "wert" }, dammSymbol(x.paket), x.neu || "–"),
+        h("div", { class: "fuss" }, h("span", { class: `st ${aktuell.length === da.length ? "gut" : "warn"}` }, `${aktuell.length} / ${da.length}`), " Boards aktuell"));
+    })),
+    liste.length ? null : h("div", { class: "hinweis" }, h("span", null, "ℹ️"), h("div", null, "Noch kein Board meldet die Versionen seiner Apps. Das macht der DammLauncher ab Version 26.12.11 bei jeder Statistik-Meldung (stündlich).")),
+    mit.length ? h("section", { class: "karte" }, h("h2", null, "Versionen je Board"), h("div", { class: "unter" }, "grün = aktuell · gelb = es gibt eine neuere Version · – = nicht installiert · neueste laut Damm-F-Droid"),
+      h("div", { class: "tabelle" }, h("table", { class: "daten versionen" },
+        h("thead", null, h("tr", null, h("th", null, "Board"), h("th", null, "Haus"), h("th", null, "Gemeldet"), liste.map((x) => h("th", { class: "app-kopf", title: `${x.name} – neueste: ${x.neu}` }, dammSymbol(x.paket), h("span", null, x.name))))),
+        h("tbody", null, mit.map((b) => {
+          const alt = new Set(veraltet(b, liste).map((a) => a.paket));
+          return h("tr", { class: "link", onclick: () => { location.hash = "board/" + b.i; } },
+            h("td", null, h("b", null, b.klasse || b.board), b.klasse ? h("span", { class: "klein" }, " " + b.board) : null), h("td", null, b.haus), h("td", null, statusBoard(b)),
+            liste.map((x) => { const a = b.apps.find((y) => y.paket === x.paket); return h("td", { class: "v " + (!a ? "fehlt" : alt.has(x.paket) ? "warn" : "gut"), title: a ? `${x.name} ${a.version}${alt.has(x.paket) ? " – neu: " + x.neu : ""}` : `${x.name} nicht installiert` }, a ? a.version : "–"); }));
+        }))))) : null,
+    ohne.length ? h("p", { class: "klein" }, `Ohne Versionsmeldung (DammLauncher vor 26.12.11): ${ohne.map((b) => b.board).join(", ")}`) : null);
+}
+
+// ================================================================ Mitteilungen an die Boards
+const FARBEN_TEXT = [["#1f2124", "Schwarz"], ["#e01e3c", "Rot"], ["#1e6fd9", "Blau"], ["#1f7f35", "Grün"], ["#d9730d", "Orange"]];
+const DAUERN = [[5, "5 Minuten"], [10, "10 Minuten"], [15, "15 Minuten"], [30, "30 Minuten"], [45, "45 Minuten"], [60, "1 Stunde"], [90, "1½ Stunden"], [120, "2 Stunden"], ["schluss", "bis Schulschluss (15:30)"], ["tag", "bis heute Abend (18:00)"], ["eigen", "bis …"]];
+const zielText = (z) => z === "alle" ? "Ganze Schule" : z.startsWith("haus:") ? z.slice(5) : (Z.D.boards.find((b) => b.ordner === z.slice(6))?.klasse || z.slice(6).split("/")[1]);
+const lokalZeit = (ms) => { const d = new Date(ms); return `${iso(d)}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+
+async function meldungenSeite() {
+  rahmen("meldungen", h("div", { class: "leer" }, "Lade Mitteilungen aus der Nextcloud …"));
+  let meldungen;
+  try { meldungen = await api("/api/meldungen"); } catch (e) { rahmen("meldungen", h("div", { class: "hinweis krit" }, "⚠️ ", e.message)); return; }
+  const z = Z.meldungEntwurf ||= { titel: "", html: "", art: "alle", haeuser: [], boards: [], start: "sofort", von: "", dauer: 15, bis: "", wichtig: false };
+
+  // Editor
+  const editor = h("div", { class: "editor", contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": "Text der Mitteilung", "data-leer": "Text der Mitteilung …" });
+  editor.innerHTML = z.html;
+  const vorschauText = h("div", { class: "mv-text" });
+  const vorschauTitel = h("div", { class: "mv-titel" });
+  const vorschau = h("div", { class: "meldung-vorschau" }, h("div", { class: "mv-kopf" }, "📣 Mitteilung", h("span", null, Z.ich.name)), vorschauTitel, vorschauText, h("div", { class: "mv-fuss" }, h("span", { class: "mv-ok" }, "OK")));
+  const aktualisieren = () => {
+    z.html = editor.innerHTML;
+    vorschauText.innerHTML = editor.innerHTML; // nur Vorschau des eigenen Textes – gespeichert wird nach dem Säubern auf dem Server
+    vorschauTitel.textContent = z.titel; vorschauTitel.hidden = !z.titel;
+    vorschau.classList.toggle("wichtig", z.wichtig);
+    $(".mv-ok", vorschau).hidden = z.wichtig;
+  };
+  editor.addEventListener("input", aktualisieren);
+  const befehl = (cmd, wert) => (e) => { e.preventDefault(); editor.focus(); document.execCommand("styleWithCSS", false, false); document.execCommand(cmd, false, wert); aktualisieren(); };
+  const werkzeug = h("div", { class: "werkzeug", role: "toolbar", "aria-label": "Textformat" },
+    h("button", { type: "button", title: "Fett", onmousedown: befehl("bold") }, h("b", null, "F")),
+    h("button", { type: "button", title: "Kursiv", onmousedown: befehl("italic") }, h("i", null, "K")),
+    h("button", { type: "button", title: "Unterstrichen", onmousedown: befehl("underline") }, h("u", null, "U")),
+    h("button", { type: "button", title: "Groß (Überschrift)", onmousedown: befehl("formatBlock", "h2") }, "Groß"),
+    h("button", { type: "button", title: "Normaler Text", onmousedown: befehl("formatBlock", "p") }, "Normal"),
+    h("button", { type: "button", title: "Aufzählung", onmousedown: befehl("insertUnorderedList") }, "• Liste"),
+    h("span", { class: "trenner" }),
+    FARBEN_TEXT.map(([f, n]) => h("button", { type: "button", class: "farbe", title: n, "aria-label": "Farbe " + n, style: { background: f }, onmousedown: befehl("foreColor", f) })),
+    h("button", { type: "button", title: "Format entfernen", onmousedown: befehl("removeFormat") }, "⌫"));
+
+  // Ziel
+  const zielBereich = h("div");
+  const zielZeichnen = () => {
+    const chip = (an, text, f) => h("button", { type: "button", class: an ? "an" : null, "aria-pressed": an ? "true" : "false", onclick: () => { f(); zielZeichnen(); } }, text);
+    zielBereich.replaceChildren(
+      h("div", { class: "ziele" }, [["alle", "Ganze Schule"], ["haeuser", "Häuser"], ["boards", "Einzelne Boards"]].map(([k, t]) => chip(z.art === k, t, () => { z.art = k; }))),
+      z.art === "haeuser" ? h("div", { class: "ziele" }, Z.D.haeuser.map((x) => chip(z.haeuser.includes(x), x, () => { z.haeuser = z.haeuser.includes(x) ? z.haeuser.filter((y) => y !== x) : [...z.haeuser, x]; }))) : null,
+      z.art === "boards" ? Z.D.haeuser.map((haus) => h("div", { class: "ziel-haus" }, h("span", { class: "klein" }, haus), h("div", { class: "ziele" },
+        Z.D.boards.filter((b) => b.haus === haus).sort((a, b) => vergleich(a.klasse || a.board, b.klasse || b.board))
+          .map((b) => chip(z.boards.includes(b.ordner), b.klasse || b.board, () => { z.boards = z.boards.includes(b.ordner) ? z.boards.filter((y) => y !== b.ordner) : [...z.boards, b.ordner]; }))))) : null);
+  };
+  zielZeichnen();
+
+  // Zeit
+  const zeitBereich = h("div", { class: "zeitwahl" });
+  const zeitZeichnen = () => {
+    zeitBereich.replaceChildren(
+      h("label", null, "Beginn", h("select", { onchange: (e) => { z.start = e.target.value; if (z.start === "zeit" && !z.von) z.von = lokalZeit(Date.now() + 10 * 60_000); zeitZeichnen(); } },
+        h("option", { value: "sofort", selected: z.start === "sofort" ? true : null }, "sofort"), h("option", { value: "zeit", selected: z.start === "zeit" ? true : null }, "um …"))),
+      z.start === "zeit" ? h("input", { type: "datetime-local", value: z.von, "aria-label": "Beginn", onchange: (e) => { z.von = e.target.value; } }) : null,
+      h("label", null, "Dauer", h("select", { onchange: (e) => { z.dauer = /^\d+$/.test(e.target.value) ? Number(e.target.value) : e.target.value; if (z.dauer === "eigen" && !z.bis) z.bis = lokalZeit(Date.now() + 60 * 60_000); zeitZeichnen(); } },
+        DAUERN.map(([k, t]) => h("option", { value: k, selected: String(z.dauer) === String(k) ? true : null }, t)))),
+      z.dauer === "eigen" ? h("input", { type: "datetime-local", value: z.bis, "aria-label": "Ende", onchange: (e) => { z.bis = e.target.value; } }) : null,
+      h("label", { class: "haken" }, h("input", { type: "checkbox", checked: z.wichtig ? true : null, onchange: (e) => { z.wichtig = e.target.checked; aktualisieren(); } }), "Wichtig – rot, bleibt oben stehen, nicht wegklickbar"));
+  };
+  zeitZeichnen();
+
+  const zeiten = () => {
+    const von = z.start === "zeit" ? new Date(z.von).getTime() : Date.now();
+    const amTag = (hh, mm) => { const d = new Date(von); d.setHours(hh, mm, 0, 0); return d.getTime(); };
+    const bis = z.dauer === "eigen" ? new Date(z.bis).getTime() : z.dauer === "schluss" ? amTag(15, 30) : z.dauer === "tag" ? amTag(18, 0) : von + z.dauer * 60_000;
+    return { von, bis };
+  };
+  const senden = async (e) => {
+    const { von, bis } = zeiten();
+    if (!(bis > von)) return melden("Das Ende muss nach dem Beginn liegen.", true);
+    const ziele = z.art === "alle" ? ["alle"] : z.art === "haeuser" ? z.haeuser.map((x) => "haus:" + x) : z.boards.map((x) => "board:" + x);
+    if (!ziele.length) return melden("Bitte wählen, wo die Mitteilung erscheinen soll.", true);
+    e.target.disabled = true;
+    try {
+      await api("/api/meldungen", { methode: "POST", body: { titel: z.titel, html: editor.innerHTML, von, bis, ziele, wichtig: z.wichtig } });
+      Z.meldungEntwurf = null;
+      melden(von > Date.now() + 60_000 ? `Geplant für ${zeitpunkt(von)}.` : "Gesendet – die Boards zeigen sie innerhalb von 2 Minuten.");
+      meldungenSeite();
+    } catch (err) { melden(err.message, true); e.target.disabled = false; }
+  };
+
+  const jetzt = Date.now();
+  const gruppen = [["Läuft gerade", meldungen.filter((m) => m.von <= jetzt && m.bis > jetzt)], ["Geplant", meldungen.filter((m) => m.von > jetzt)], ["Vorbei (letzte 24 Stunden)", meldungen.filter((m) => m.bis <= jetzt)]];
+  const eintrag = (m) => {
+    const text = h("div", { class: "m-text" }); text.innerHTML = m.html; // vom Server gesäubert (nur b/i/u/h2/h3/Listen/Farbe)
+    return h("div", { class: "meldung" + (m.wichtig ? " wichtig" : "") },
+      h("div", { class: "m-kopf" }, m.titel ? h("b", null, m.titel) : null, h("span", { class: "klein" }, `${zeitpunkt(m.von)} – ${new Date(m.bis).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} · ${m.ziele.map(zielText).join(", ")} · von ${m.autor || "?"}`)),
+      text,
+      m.bis > jetzt ? h("button", { class: "knopf klein gefahr", onclick: async () => {
+        if (!confirm("Diese Mitteilung jetzt beenden? Sie verschwindet von den Boards (innerhalb von 2 Minuten).")) return;
+        try { await api(`/api/meldungen/${m.id}/beenden`, { methode: "POST" }); melden("Beendet."); meldungenSeite(); } catch (err) { melden(err.message, true); }
+      } }, m.von > jetzt ? "Löschen" : "Beenden") : null);
+  };
+
+  rahmen("meldungen",
+    h("div", { class: "titelzeile" }, h("h1", null, "Mitteilungen an die Boards")),
+    h("p", { class: "leise" }, "Erscheint auf den Boards groß über allem, was gerade läuft – zur gewählten Zeit und so lange wie eingestellt. Die Boards schauen alle 2 Minuten nach (DammLauncher ab 26.12.11)."),
+    h("div", { class: "raster r21" },
+      h("section", { class: "karte" }, h("h2", null, "Neue Mitteilung"),
+        h("label", { class: "feld" }, h("span", null, "Überschrift (optional)"), h("input", { value: z.titel, maxlength: "80", oninput: (e) => { z.titel = e.target.value; aktualisieren(); } })),
+        werkzeug, editor,
+        h("div", { class: "gruppe-titel abstand" }, "Wo?"), zielBereich,
+        h("div", { class: "gruppe-titel abstand" }, "Wann und wie lange?"), zeitBereich,
+        h("div", { class: "knopfreihe abstand" }, h("button", { class: "knopf haupt", onclick: senden }, "Senden"))),
+      h("section", { class: "karte" }, h("h2", null, "Vorschau"), h("div", { class: "unter" }, "So ungefähr sieht es am Board aus"), vorschau)),
+    gruppen.map(([titel, l]) => l.length ? h("section", { class: "karte" }, h("h2", null, titel), h("div", { class: "meldungen" }, l.map(eintrag))) : null));
+  aktualisieren();
+}
+
+// ================================================================ Aufteilung (für DammTable auf den Boards)
+const STUNDEN = [1, 2, 3, 4, 5, 6];
+function schultage(n) {
+  const l = []; const d = new Date();
+  if (d.getHours() >= 15) d.setDate(d.getDate() + 1);
+  while (l.length < n) { if (d.getDay() !== 0 && d.getDay() !== 6) l.push(iso(d)); d.setDate(d.getDate() + 1); }
+  return l;
+}
+const stundenText = (st) => { const s = [...st].sort((a, b) => a - b); return s.length > 1 && s.every((x, i) => !i || x === s[i - 1] + 1) ? `${s[0]}.–${s.at(-1)}. Std.` : s.map((x) => x + ".").join(", ") + " Std."; };
+
+async function aufteilungSeite() {
+  rahmen("aufteilung", h("div", { class: "leer" }, "Lade Aufteilung aus der Nextcloud …"));
+  let a;
+  try { a = await api("/api/aufteilung"); } catch (e) { rahmen("aufteilung", h("div", { class: "hinweis krit" }, "⚠️ ", e.message)); return; }
+  const tage = schultage(5);
+  Z.aufteilungTag = Z.aufteilungTag && Z.aufteilungTag >= tage[0] ? Z.aufteilungTag : tage[0];
+  const datum = Z.aufteilungTag;
+  const tag = structuredClone(a.tage[datum] || {});
+  const geaendert = () => JSON.stringify(tag) !== JSON.stringify(a.tage[datum] || {});
+  const zusammenfassung = h("div", { class: "auft-summe" });
+  const speichernKnopf = h("button", { class: "knopf haupt", onclick: async (e) => {
+    e.target.disabled = true;
+    try { await api("/api/aufteilung", { methode: "POST", body: { datum, klassen: tag } }); melden("Gespeichert – die Boards übernehmen es innerhalb von 15 Minuten."); aufteilungSeite(); }
+    catch (err) { melden(err.message, true); e.target.disabled = false; }
+  } }, "Speichern");
+  const zeichnenSumme = () => {
+    const l = Object.entries(tag).sort((x, y) => vergleich(x[0], y[0]));
+    zusammenfassung.replaceChildren(l.length ? h("div", null, h("b", null, "Aufgeteilt: "), l.map(([k, w], i) => [i ? " · " : "", h("b", null, k), ` ${stundenText(w.stunden)}${w.jahrgang ? " im Jahrgang" : ""}`])) : h("span", { class: "leise" }, "An diesem Tag ist keine Klasse aufgeteilt."));
+    speichernKnopf.textContent = geaendert() ? "Speichern ●" : "Speichern";
+  };
+  const karte = (k) => {
+    const el = h("div", { class: "auft-klasse" });
+    const zeichnen = () => {
+      const w = tag[k.klasse] || { stunden: [], jahrgang: false };
+      el.classList.toggle("aktiv", w.stunden.length > 0);
+      el.replaceChildren(
+        h("div", { class: "kk-kopf" }, h("i", { class: "punkt " + (w.stunden.length ? "krit" : "gut"), "aria-hidden": "true" }), h("b", null, k.klasse), k.haus ? h("span", { class: "klein" }, k.haus) : null),
+        h("div", { class: "tage stunden", role: "group", "aria-label": "Stunden " + k.klasse }, STUNDEN.map((s) => h("button", { class: w.stunden.includes(s) ? "an" : null, "aria-pressed": w.stunden.includes(s) ? "true" : "false", title: `${s}. Stunde`,
+          onclick: () => { const st = w.stunden.includes(s) ? w.stunden.filter((x) => x !== s) : [...w.stunden, s].sort((x, y) => x - y); if (st.length) tag[k.klasse] = { ...w, stunden: st }; else delete tag[k.klasse]; zeichnen(); zeichnenSumme(); } }, s))),
+        h("div", { class: "auft-unten" },
+          h("button", { class: "knopf klein", onclick: () => { tag[k.klasse] = { ...w, stunden: STUNDEN.slice() }; zeichnen(); zeichnenSumme(); } }, "ganzer Tag"),
+          w.stunden.length ? h("label", { class: "haken klein" }, h("input", { type: "checkbox", checked: w.jahrgang ? true : null, onchange: (e) => { tag[k.klasse] = { ...w, jahrgang: e.target.checked }; zeichnenSumme(); } }), "im Jahrgang") : null));
+    };
+    zeichnen();
+    el.neu = zeichnen;
+    return el;
+  };
+  const jahrgaenge = [1, 2, 3, 4].map((j) => [j, a.klassen.filter((k) => k.klasse.startsWith(String(j)))]).filter(([, l]) => l.length);
+  rahmen("aufteilung",
+    h("div", { class: "titelzeile" }, h("h1", null, "Aufteilung")),
+    h("p", { class: "leise" }, "Welche Klasse ist in welcher Stunde aufgeteilt? Die Boards (DammTable) zeigen es im Stundenplan – mit „A“-Zettel und „+ 4a“ in den Klassen, die Kinder bekommen. Was hier steht, gilt für den Tag statt der Aufteilung aus dem Vertretungsplan. Die Vorschule wird nie aufgeteilt."),
+    h("div", { class: "ziele" }, tage.map((d) => h("button", { class: d === datum ? "an" : null, onclick: () => { Z.aufteilungTag = d; aufteilungSeite(); } }, datumKurz(d), a.tage[d] ? h("span", { class: "punkt", "aria-label": "hat Aufteilungen" }) : null)),
+      h("input", { type: "date", value: datum, min: tage[0], "aria-label": "anderer Tag", onchange: (e) => { if (e.target.value) { Z.aufteilungTag = e.target.value; aufteilungSeite(); } } })),
+    h("section", { class: "karte" }, h("h2", null, datumLang(datum)), zusammenfassung,
+      jahrgaenge.map(([j, l]) => h("div", { class: "auft-jahrgang" }, h("div", { class: "gruppe-titel" }, `Jahrgang ${j}`), h("div", { class: "klassen" }, l.map(karte)))),
+      h("div", { class: "knopfreihe abstand" }, speichernKnopf,
+        h("button", { class: "knopf", onclick: () => { for (const k of Object.keys(tag)) delete tag[k]; $$(".auft-klasse").forEach((x) => x.neu()); zeichnenSumme(); } }, "Tag leeren"))));
+  zeichnenSumme();
 }
 
 // ================================================================ Boards
@@ -460,6 +684,9 @@ function boardSeite(bi) {
           (t) => [datumLang(t.datum), `Eingeschaltet: ${dauer(t.an)}${t.ea != null ? ` (${uhr(t.ea)}–${uhr(t.la)})` : ""}`, `App-Zeit: ${dauer(t.app)}`])),
       h("section", { class: "karte" }, h("h2", null, "Apps auf diesem Board"),
         balken(k.appListe.slice(0, 12).map((a) => ({ label: appName(a.ai), icon: appSymbol(a.ai), wert: a.min, text: dauer(a.min), klick: () => { location.hash = "app/" + a.ai; }, tip: [appName(a.ai), `${dauer(a.min)} · ${zahl(a.starts)}× gestartet`] }))))),
+    b.apps?.length ? h("section", { class: "karte" }, h("h2", null, "Damm-Apps auf diesem Board"), h("div", { class: "unter" }, "Versionen laut letzter Meldung"),
+      h("div", { class: "app-versionen" }, (() => { const alt = new Map(veraltet(b).map((a) => [a.paket, a.neu])); return b.apps.map((a) => h("div", { class: "av" + (alt.has(a.paket) ? " warn" : "") },
+        dammSymbol(a.paket), h("div", null, h("b", null, a.name), h("div", { class: "klein" }, a.version, alt.has(a.paket) ? h("span", { class: "st warn" }, ` ▲ neu: ${alt.get(a.paket)}`) : h("span", { class: "st gut" }, " ✓"))))); })())) : null,
     h("section", { class: "karte" }, h("h2", null, "Tag für Tag"),
       h("div", { class: "tabelle" }, h("table", { class: "daten" },
         h("thead", null, h("tr", null, h("th", null, "Datum"), h("th", { class: "z" }, "An"), h("th", { class: "z" }, "Aus"), h("th", { class: "z" }, "Eingeschaltet"), h("th", { class: "z" }, "App-Zeit"), h("th", null, "Apps"))),
@@ -679,10 +906,11 @@ async function sperrenSeite() {
 }
 
 // ================================================================ Einstellungen
+const ROLLEN = [["verwaltung", "Verwaltung"], ["vplan", "Vertretungsplan (nur Aufteilung)"]];
 const BEREICHE = [
   ["konto", "👤", "#1E6FD9", "Mein Konto", () => `${Z.ich.name} · ${Z.ich.benutzer}`],
   ["passkeys", "🔑", "#2EA043", "Passkeys", () => Z.ich.passkeys.length ? `${Z.ich.passkeys.length} eingerichtet` : "Ohne Passwort anmelden mit Face ID, Touch ID oder Windows Hello"],
-  ["benutzer", "👥", "#7C3AED", "Benutzer", () => "Zugänge anlegen, Passwörter zurücksetzen"],
+  ["benutzer", "👥", "#7C3AED", "Benutzer", () => "Zugänge anlegen, Rollen, Passwörter zurücksetzen"],
   ["nextcloud", "☁️", "#0F8B8D", "Nextcloud", () => Z.D?.fehler ? "⚠️ " + Z.D.fehler : "Verbindung zur Statistik und den App-Sperren"],
   ["darstellung", "🎨", "#D9730D", "Darstellung", () => ({ hell: "Hell", dunkel: "Dunkel" })[lokal.lies("thema", "")] || "Wie das System"],
   ["info", "ℹ️", "#5B6470", "Über DammDashboard", () => `Version ${Z.ich.version}`],
@@ -692,13 +920,13 @@ function einstellungen(seite) {
   if (!seite) {
     rahmen("einstellungen", h("div", { class: "einst" },
       h("div", { class: "titelzeile" }, h("h1", null, "Einstellungen")),
-      h("div", { class: "gruppe" }, BEREICHE.map(([k, ic, farbe, titel, unter]) => h("a", { class: "bereich", href: "#einstellungen/" + k },
+      h("div", { class: "gruppe" }, BEREICHE.filter(([k]) => !istVplan() || !["benutzer", "nextcloud"].includes(k)).map(([k, ic, farbe, titel, unter]) => h("a", { class: "bereich", href: "#einstellungen/" + k },
         h("span", { class: "ic", style: { background: farbe } }, ic), h("span", { class: "tx" }, h("b", null, titel), h("small", null, unter())), h("span", { class: "pf" }, "›")))),
       h("div", { class: "gruppe" }, h("button", { class: "bereich", onclick: abmelden }, h("span", { class: "ic", style: { background: "#E01E3C" } }, "⎋"), h("span", { class: "tx" }, h("b", null, "Abmelden"), h("small", null, `Angemeldet als ${Z.ich.name}`))))));
     return;
   }
   const b = BEREICHE.find(([k]) => k === seite);
-  if (!b) { location.hash = "einstellungen"; return; }
+  if (!b || (istVplan() && ["benutzer", "nextcloud"].includes(seite))) { location.hash = "einstellungen"; return; }
   const inhalt = h("div", { class: "einst" }, h("a", { class: "zurueck", href: "#einstellungen" }, "‹ Einstellungen"), h("div", { class: "titelzeile" }, h("h1", null, b[3])));
   rahmen("einstellungen", inhalt);
   ({ konto: seiteKonto, passkeys: seitePasskeys, benutzer: seiteBenutzer, nextcloud: seiteNextcloud, darstellung: seiteDarstellung, info: seiteInfo })[seite](inhalt);
@@ -774,7 +1002,11 @@ async function seiteBenutzer(el) {
     Z.benutzer = await api("/api/benutzer");
     liste.replaceChildren(...Z.benutzer.map((b) => h("div", { class: "zeile" },
       h("span", { class: "symbol f" + (b.benutzer.length % 8) }, b.name.charAt(0).toUpperCase()),
-      h("div", { class: "tx" }, h("b", null, b.name, b.id === Z.ich.id ? h("span", { class: "marke-klein" }, " du") : ""), h("small", null, `${b.benutzer} · zuletzt angemeldet ${b.zuletzt ? zeitpunkt(b.zuletzt) : "noch nie"} · ${b.passkeys.length} Passkey${b.passkeys.length === 1 ? "" : "s"}`)),
+      h("div", { class: "tx" }, h("b", null, b.name, b.id === Z.ich.id ? h("span", { class: "marke-klein" }, " du") : "", b.rolle === "vplan" ? h("span", { class: "marke-klein warn" }, " nur Aufteilung") : ""), h("small", null, `${b.benutzer} · zuletzt angemeldet ${b.zuletzt ? zeitpunkt(b.zuletzt) : "noch nie"} · ${b.passkeys.length} Passkey${b.passkeys.length === 1 ? "" : "s"}`)),
+      h("select", { class: "klein-wahl", "aria-label": "Rolle", onchange: async (e) => {
+        try { await api(`/api/benutzer/${b.id}`, { methode: "POST", body: { rolle: e.target.value } }); melden("Rolle geändert."); if (b.id === Z.ich.id) location.reload(); else zeichnen(); }
+        catch (err) { melden(err.message, true); zeichnen(); }
+      } }, ROLLEN.map(([k, t]) => h("option", { value: k, selected: (b.rolle || "verwaltung") === k ? true : null }, t))),
       h("button", { class: "knopf klein", onclick: async () => {
         const pw = prompt(`Neues Passwort für ${b.name} (mind. 8 Zeichen):`); if (!pw) return;
         try { await api(`/api/benutzer/${b.id}/passwort`, { methode: "POST", body: { neu: pw } }); melden(`Passwort für ${b.name} gesetzt.`); } catch (err) { melden(err.message, true); }
@@ -787,13 +1019,15 @@ async function seiteBenutzer(el) {
   const [fName, iName] = feld("Name", { required: true, autocomplete: "off" });
   const [fBen, iBen] = feld("Benutzername", { required: true, autocomplete: "off", pattern: "[A-Za-z0-9._\\-]{2,32}" });
   const [fPw, iPw] = feld("Erstes Passwort (mind. 8 Zeichen)", { type: "text", required: true, minlength: "8", autocomplete: "off" });
-  el.append(h("p", { class: "leise" }, "Alle Benutzer haben dieselben Rechte. Jeder kann sein Passwort und seine Passkeys selbst ändern."),
+  const iRolle = h("select", null, ROLLEN.map(([k, t]) => h("option", { value: k }, t)));
+  const fRolle = h("label", { class: "feld" }, h("span", null, "Rolle"), iRolle);
+  el.append(h("p", { class: "leise" }, "Verwaltung: alles (Statistik, Mitteilungen, Aufteilung, App-Sperren, Benutzer). Vertretungsplan: nur die Aufteilung – eine abgespeckte Ansicht für die Vertretungsplanung. Jeder kann sein Passwort und seine Passkeys selbst ändern."),
     liste,
     h("div", { class: "gruppe-titel" }, "Neuer Benutzer"),
     h("div", { class: "gruppe" }, h("div", { class: "inhalt" }, formular(async (e) => {
-      await api("/api/benutzer", { methode: "POST", body: { name: iName.value, benutzer: iBen.value, passwort: iPw.value } });
+      await api("/api/benutzer", { methode: "POST", body: { name: iName.value, benutzer: iBen.value, passwort: iPw.value, rolle: iRolle.value } });
       e.target.reset(); melden("Benutzer angelegt."); zeichnen();
-    }, fName, fBen, fPw, h("button", { class: "knopf haupt", type: "submit" }, "Anlegen")))));
+    }, fName, fBen, fPw, fRolle, h("button", { class: "knopf haupt", type: "submit" }, "Anlegen")))));
   try { await zeichnen(); } catch (err) { melden(err.message, true); }
 }
 
@@ -868,8 +1102,10 @@ async function abmelden() {
 }
 
 // ================================================================ Laden und Router
+const istVplan = () => Z.ich?.rolle === "vplan";
 async function laden(neu = false) {
-  Z.D = vorbereiten(await api("/api/daten" + (neu ? "?neu=1" : "")));
+  // Rolle „Vertretungsplan“ darf keine Statistik sehen – leerer Datenstand reicht für Rahmen und Aufteilung
+  Z.D = vorbereiten(istVplan() ? { stand: Date.now(), fehler: "", neueste: {}, boards: [], apps: [], tage: [] } : await api("/api/daten" + (neu ? "?neu=1" : "")));
 }
 async function neuLaden(zeigenDanach = true) {
   try { await laden(true); if (zeigenDanach) zeigen(); melden(Z.D.fehler ? "Nextcloud: " + Z.D.fehler : "Aktualisiert.", !!Z.D.fehler); }
@@ -880,7 +1116,11 @@ function zeigen() {
   if (!Z.ich || !Z.D) return;
   const [seite, teil] = decodeURIComponent(location.hash.slice(1)).split("/");
   try {
+    if (istVplan() && seite !== "einstellungen") return aufteilungSeite();
     switch (seite) {
+      case "versionen": return versionenSeite();
+      case "meldungen": return meldungenSeite();
+      case "aufteilung": return aufteilungSeite();
       case "haeuser": return haeuserSeite();
       case "boards": return boardsSeite();
       case "board": return boardSeite(Number(teil));

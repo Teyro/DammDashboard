@@ -76,7 +76,8 @@ function dateiSenden(res, pfad) {
 
 // ---------------------------------------------------------------- Schnittstelle
 const routen = [];
-const route = (methode, muster, frei, f) => routen.push({ methode, muster: new RegExp(`^${muster}$`), frei, f });
+// vplan = auch für Benutzer mit der Rolle „Vertretungsplan“ (sehen nur die Aufteilung und ihr eigenes Konto)
+const route = (methode, muster, frei, f, { vplan = false } = {}) => routen.push({ methode, muster: new RegExp(`^${muster}$`), frei, f, vplan });
 
 route("POST", "/api/login", true, async (req, res, { body }) => {
   const k = ip(req);
@@ -94,7 +95,7 @@ route("POST", "/api/abmelden", true, async (req, res) => {
   return { ok: true };
 });
 
-route("GET", "/api/ich", false, async (req, res, { ich }) => ({ ...konten.oeffentlich(ich), version: VERSION, passkeyAdresse: ursprung(req) }));
+route("GET", "/api/ich", false, async (req, res, { ich }) => ({ ...konten.oeffentlich(ich), version: VERSION, passkeyAdresse: ursprung(req) }), { vplan: true });
 
 // ---- Passkeys
 route("POST", "/api/passkey/anmelden/start", true, async (req) => ({
@@ -125,7 +126,7 @@ route("POST", "/api/passkey/neu/start", false, async (req, res, { ich }) => ({
   authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "preferred" },
   excludeCredentials: ich.passkeys.map((p) => ({ type: "public-key", id: p.id })),
   attestation: "none", timeout: 120000,
-}));
+}), { vplan: true });
 
 route("POST", "/api/passkey/neu", false, async (req, res, { ich, body }) => {
   const h = herausforderungen.nimm(body);
@@ -137,7 +138,7 @@ route("POST", "/api/passkey/neu", false, async (req, res, { ich, body }) => {
   ich.passkeys.push({ ...s, name: String(body.name || "Passkey").trim().slice(0, 40) || "Passkey", erstellt: Date.now(), zuletzt: 0 });
   konten.speichern();
   return konten.oeffentlich(ich);
-});
+}, { vplan: true });
 
 route("POST", "/api/passkey/([\\w-]+)/name", false, async (req, res, { ich, body, m }) => {
   const p = ich.passkeys.find((x) => x.id === m[1]);
@@ -145,25 +146,25 @@ route("POST", "/api/passkey/([\\w-]+)/name", false, async (req, res, { ich, body
   p.name = String(body.name || "").trim().slice(0, 40) || p.name;
   konten.speichern();
   return konten.oeffentlich(ich);
-});
+}, { vplan: true });
 
 route("DELETE", "/api/passkey/([\\w-]+)", false, async (req, res, { ich, m }) => {
   ich.passkeys = ich.passkeys.filter((p) => p.id !== m[1]);
   konten.speichern();
   return konten.oeffentlich(ich);
-});
+}, { vplan: true });
 
 // ---- eigenes Konto
-route("POST", "/api/konto", false, async (req, res, { ich, body }) => konten.oeffentlich(konten.aendern(ich.id, { name: body.name, benutzer: body.benutzer })));
+route("POST", "/api/konto", false, async (req, res, { ich, body }) => konten.oeffentlich(konten.aendern(ich.id, { name: body.name, benutzer: body.benutzer })), { vplan: true });
 
 route("POST", "/api/konto/passwort", false, async (req, res, { ich, body }) => {
   if (!konten.anmelden(ich.benutzer, body.alt)) throw new Fehler("Das bisherige Passwort stimmt nicht.");
   konten.passwortSetzen(ich.id, body.neu);
   keksSetzen(req, res, konten.sitzungStarten(ich), 30 * 86400);
   return { ok: true };
-});
+}, { vplan: true });
 
-// ---- Benutzerverwaltung (alle haben dieselben Rechte)
+// ---- Benutzerverwaltung (nur Verwaltung; Rolle „vplan“ sieht nur die Aufteilung)
 route("GET", "/api/benutzer", false, async () => konten.alle.map((b) => konten.oeffentlich(b)));
 route("POST", "/api/benutzer", false, async (req, res, { body }) => konten.oeffentlich(konten.anlegen(body)));
 route("POST", "/api/benutzer/([\\w-]+)", false, async (req, res, { body, m }) => konten.oeffentlich(konten.aendern(m[1], body)));
@@ -189,7 +190,7 @@ route("POST", "/api/einstellungen/test", false, async (req, res, { body }) => {
 });
 
 // ---- Daten
-route("GET", "/api/daten", false, async (req, res, { url }) => { await daten.aktuell(url.searchParams.get("neu") === "1"); return daten.antwort(); });
+route("GET", "/api/daten", false, async (req, res, { url }) => { await Promise.all([daten.aktuell(url.searchParams.get("neu") === "1"), daten.neuesteVersionen()]); return daten.antwort(); });
 route("DELETE", "/api/daten/board/(.+)", false, async (req, res, { m }) => ({ ok: daten.boardVergessen(decodeURIComponent(m[1])) }));
 route("GET", "/api/symbol/([\\w.]+)", false, async (req, res, { m }) => {
   const d = await daten.symbol(m[1]);
@@ -201,6 +202,16 @@ route("GET", "/api/sperren", false, async () => daten.sperrenLesen());
 route("POST", "/api/sperren", false, async (req, res, { body }) => {
   try { return await daten.sperrenSchreiben(body.ordner, body.regeln); } catch (e) { throw new Fehler(e.message); }
 });
+
+// ---- Mitteilungen an die Boards
+const nc = (f) => async (...a) => { try { return await f(...a); } catch (e) { throw e instanceof Fehler ? e : new Fehler(e.message); } };
+route("GET", "/api/meldungen", false, nc(async () => daten.meldungenLesen()));
+route("POST", "/api/meldungen", false, nc(async (req, res, { ich, body }) => daten.meldungNeu(body, ich.name)));
+route("POST", "/api/meldungen/([\\w-]+)/beenden", false, nc(async (req, res, { m }) => daten.meldungBeenden(m[1])));
+
+// ---- Aufteilungen (auch Rolle „Vertretungsplan“)
+route("GET", "/api/aufteilung", false, nc(async () => daten.aufteilungLesen()), { vplan: true });
+route("POST", "/api/aufteilung", false, nc(async (req, res, { ich, body }) => daten.aufteilungSchreiben(body.datum, body.klassen, ich.name)), { vplan: true });
 
 // ---------------------------------------------------------------- Server
 const server = createServer(async (req, res) => {
@@ -216,6 +227,7 @@ const server = createServer(async (req, res) => {
     if (req.method !== "GET" && req.headers["x-dashboard"] !== "1") return senden(res, 403, { fehler: "Nicht erlaubt." });
     const ich = konten.sitzung(keks(req, "dd_sitzung"));
     if (!r.frei && !ich) return senden(res, 401, { fehler: "Bitte anmelden." });
+    if (!r.frei && ich.rolle === "vplan" && !r.vplan) return senden(res, 403, { fehler: "Das darf nur die Verwaltung." });
     const body = req.method === "GET" ? {} : await koerper(req);
     const wert = await r.f(req, res, { ich, body, url, m: url.pathname.match(r.muster) });
     if (!res.headersSent) senden(res, 200, wert ?? { ok: true });
