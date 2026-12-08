@@ -4,6 +4,8 @@
 // ================================================================ Grundlagen
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+/** replaceChildren macht aus null den Text „null“ – darum vorher flach machen und Leeres weglassen */
+const kinderListe = (...k) => k.flat(Infinity).filter((x) => x != null && x !== false);
 function h(tag, attrs, ...kinder) {
   const el = document.createElement(tag);
   setze(el, attrs);
@@ -492,26 +494,26 @@ async function meldungenSeite() {
   const zielBereich = h("div");
   const zielZeichnen = () => {
     const chip = (an, text, f) => h("button", { type: "button", class: an ? "an" : null, "aria-pressed": an ? "true" : "false", onclick: () => { f(); zielZeichnen(); } }, text);
-    zielBereich.replaceChildren(
+    zielBereich.replaceChildren(...kinderListe(
       h("div", { class: "ziele" }, [["alle", "Ganze Schule"], ["haeuser", "Häuser"], ["boards", "Einzelne Boards"]].map(([k, t]) => chip(z.art === k, t, () => { z.art = k; }))),
       z.art === "haeuser" ? h("div", { class: "ziele" }, Z.D.haeuser.map((x) => chip(z.haeuser.includes(x), x, () => { z.haeuser = z.haeuser.includes(x) ? z.haeuser.filter((y) => y !== x) : [...z.haeuser, x]; }))) : null,
       z.art === "boards" ? Z.D.haeuser.map((haus) => h("div", { class: "ziel-haus" }, h("span", { class: "klein" }, haus), h("div", { class: "ziele" },
         Z.D.boards.filter((b) => b.haus === haus).sort((a, b) => vergleich(a.klasse || a.board, b.klasse || b.board))
-          .map((b) => chip(z.boards.includes(b.ordner), b.klasse || b.board, () => { z.boards = z.boards.includes(b.ordner) ? z.boards.filter((y) => y !== b.ordner) : [...z.boards, b.ordner]; }))))) : null);
+          .map((b) => chip(z.boards.includes(b.ordner), b.klasse || b.board, () => { z.boards = z.boards.includes(b.ordner) ? z.boards.filter((y) => y !== b.ordner) : [...z.boards, b.ordner]; }))))) : null));
   };
   zielZeichnen();
 
   // Zeit
   const zeitBereich = h("div", { class: "zeitwahl" });
   const zeitZeichnen = () => {
-    zeitBereich.replaceChildren(
+    zeitBereich.replaceChildren(...kinderListe(
       h("label", null, "Beginn", h("select", { onchange: (e) => { z.start = e.target.value; if (z.start === "zeit" && !z.von) z.von = lokalZeit(Date.now() + 10 * 60_000); zeitZeichnen(); } },
         h("option", { value: "sofort", selected: z.start === "sofort" ? true : null }, "sofort"), h("option", { value: "zeit", selected: z.start === "zeit" ? true : null }, "um …"))),
       z.start === "zeit" ? h("input", { type: "datetime-local", value: z.von, "aria-label": "Beginn", onchange: (e) => { z.von = e.target.value; } }) : null,
       h("label", null, "Dauer", h("select", { onchange: (e) => { z.dauer = /^\d+$/.test(e.target.value) ? Number(e.target.value) : e.target.value; if (z.dauer === "eigen" && !z.bis) z.bis = lokalZeit(Date.now() + 60 * 60_000); zeitZeichnen(); } },
         DAUERN.map(([k, t]) => h("option", { value: k, selected: String(z.dauer) === String(k) ? true : null }, t)))),
       z.dauer === "eigen" ? h("input", { type: "datetime-local", value: z.bis, "aria-label": "Ende", onchange: (e) => { z.bis = e.target.value; } }) : null,
-      h("label", { class: "haken" }, h("input", { type: "checkbox", checked: z.wichtig ? true : null, onchange: (e) => { z.wichtig = e.target.checked; aktualisieren(); } }), "Wichtig – rot, bleibt oben stehen, nicht wegklickbar"));
+      h("label", { class: "haken" }, h("input", { type: "checkbox", checked: z.wichtig ? true : null, onchange: (e) => { z.wichtig = e.target.checked; aktualisieren(); } }), "Wichtig – rot, bleibt oben stehen, nicht wegklickbar")));
   };
   zeitZeichnen();
 
