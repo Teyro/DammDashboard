@@ -193,7 +193,7 @@ route("GET", "/api/daten", false, async (req, res, { url }) => { await daten.akt
 route("DELETE", "/api/daten/board/(.+)", false, async (req, res, { m }) => ({ ok: daten.boardVergessen(decodeURIComponent(m[1])) }));
 route("GET", "/api/symbol/([\\w.]+)", false, async (req, res, { m }) => {
   const d = await daten.symbol(m[1]);
-  if (!d) return senden(res, 404, "kein Symbol", { "Cache-Control": "private, max-age=86400" });
+  if (!d) return senden(res, 404, "kein Symbol", { "Cache-Control": "private, max-age=3600" });
   senden(res, 200, readFileSync(d), { "Content-Type": bildTyp(d), "Cache-Control": "private, max-age=604800" });
 });
 

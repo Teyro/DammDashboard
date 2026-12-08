@@ -160,11 +160,14 @@ function kennzahlen(liste) {
 const mittel = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null);
 
 // ================================================================ App-Symbole
+const DAMM_SYMBOLE = new Set(["dammboard", "dammzeit", "dammlauncher", "dammzahlen", "dammkeyboard", "dammblitz", "dammapp", "dammtable"].map((n) => "de.oejendorferdamm." + n));
 function appSymbol(ai, gross = false) {
   const a = Z.D.apps[ai] || { name: "?", farbe: "f7" };
   const ersatz = () => h("span", { class: `symbol ${a.farbe}${gross ? " gross" : ""}`, "aria-hidden": "true" }, (a.name || "?").trim().charAt(0).toUpperCase());
   if (!a.paket || a.ohneSymbol) return ersatz();
-  const img = h("img", { class: "symbol" + (gross ? " gross" : ""), src: `/api/symbol/${encodeURIComponent(a.paket)}`, alt: "", loading: "lazy", decoding: "async" });
+  // Damm-Apps: fest eingebaut, eigene Adresse (eine alte, im Browser gemerkte 404 von /api/symbol greift so nicht)
+  const src = DAMM_SYMBOLE.has(a.paket) ? `/damm/${a.paket}.svg` : `/api/symbol/${encodeURIComponent(a.paket)}`;
+  const img = h("img", { class: "symbol" + (gross ? " gross" : ""), src, alt: "", loading: "lazy", decoding: "async" });
   img.addEventListener("error", () => { a.ohneSymbol = true; img.replaceWith(ersatz()); });
   return img;
 }
@@ -379,8 +382,10 @@ function haeuserSeite() {
       top ? h("div", { class: "kk-app" }, appSymbol(top[0]), h("span", null, appName(top[0])), h("span", { class: "leise" }, dauer(top[1]))) : null,
       D_alt(b) ? h("div", { class: "klein st warn" }, `▲ Launcher ${b.version}`) : null);
   };
+  const leiste = filterLeiste(false);
+  leiste.firstChild.remove(); // Zeitraum gilt hier nicht – die Seite zeigt immer heute
   rahmen("haeuser",
-    filterLeiste(false),
+    leiste,
     fehlerHinweis(),
     h("div", { class: "kacheln" },
       kachel("Gerade an", `${an} / ${boards.length}`, "Boards, die sich in den letzten 90 Minuten gemeldet haben"),
