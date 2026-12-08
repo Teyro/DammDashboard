@@ -4,6 +4,8 @@ services:
     image: ghcr.io/teyro/dammdashboard:latest
     container_name: dammdashboard
     restart: unless-stopped
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"   # nur dieser Container wird von Watchtower erneuert
     ports:
       - "8080:8080"          # links den Port eintragen, auf den der Reverse-Proxy zeigt
     environment:
@@ -16,6 +18,20 @@ services:
       # NEXTCLOUD_PASSWORT: ...
     volumes:
       - daten:/daten         # Benutzer, Passkeys, Einstellungen, Verlauf, App-Symbole
+
+  # Holt neue Versionen von selbst: prüft nachts, tauscht den Container aus, räumt das alte Image weg.
+  # Fasst nur Container mit dem Label oben an – andere Container auf der Synology bleiben unberührt.
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: dammdashboard-watchtower
+    restart: unless-stopped
+    environment:
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_CLEANUP: "true"
+      WATCHTOWER_SCHEDULE: "0 0 4 * * *"   # täglich 4 Uhr (Sekunde Minute Stunde …)
+      TZ: Europe/Berlin
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
 
 volumes:
   daten:                   # benanntes Volume: gehört automatisch dem Container-Benutzer

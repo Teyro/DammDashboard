@@ -22,7 +22,7 @@ Statistik und App-Sperren der Schul-Boards (DammLauncher) – liest direkt aus d
    App-Passwort, „Verbindung testen“, Speichern.
 4. **Einstellungen → Mein Konto** Passwort ändern, **Passkeys** hinzufügen, unter **Benutzer** weitere Zugänge anlegen.
 
-Aktualisieren: im Projekt „Erstellen“ erneut ausführen bzw. Image `ghcr.io/teyro/dammdashboard:latest` neu ziehen.
+Aktualisieren: geht von selbst – der mitgelieferte Watchtower prüft jede Nacht um 4 Uhr auf eine neue Version und tauscht nur den Dashboard-Container aus (Benutzer, Passkeys und Verlauf bleiben im Volume). Von Hand: im Projekt „Erstellen“ erneut ausführen.
 Die Daten liegen im Volume `daten` und bleiben erhalten.
 
 ## Umgebungsvariablen
