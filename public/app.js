@@ -462,7 +462,7 @@ async function meldungenSeite() {
   rahmen("meldungen", h("div", { class: "leer" }, "Lade Mitteilungen aus der Nextcloud …"));
   let meldungen;
   try { meldungen = await api("/api/meldungen"); } catch (e) { rahmen("meldungen", h("div", { class: "hinweis krit" }, "⚠️ ", e.message)); return; }
-  const z = Z.meldungEntwurf ||= { titel: "", html: "", art: "alle", haeuser: [], boards: [], start: "sofort", von: "", dauer: 15, bis: "", wichtig: false };
+  const z = Z.meldungEntwurf ||= { titel: "", html: "", art: "alle", haeuser: [], boards: [], start: "sofort", von: "", dauer: 15, bis: "", wichtig: true, art: "benachrichtigung" };
 
   // Editor
   const editor = h("div", { class: "editor", contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": "Text der Mitteilung", "data-leer": "Text der Mitteilung …" });
@@ -513,7 +513,10 @@ async function meldungenSeite() {
       h("label", null, "Dauer", h("select", { onchange: (e) => { z.dauer = /^\d+$/.test(e.target.value) ? Number(e.target.value) : e.target.value; if (z.dauer === "eigen" && !z.bis) z.bis = lokalZeit(Date.now() + 60 * 60_000); zeitZeichnen(); } },
         DAUERN.map(([k, t]) => h("option", { value: k, selected: String(z.dauer) === String(k) ? true : null }, t)))),
       z.dauer === "eigen" ? h("input", { type: "datetime-local", value: z.bis, "aria-label": "Ende", onchange: (e) => { z.bis = e.target.value; } }) : null,
-      h("label", { class: "haken" }, h("input", { type: "checkbox", checked: z.wichtig ? true : null, onchange: (e) => { z.wichtig = e.target.checked; aktualisieren(); } }), "Wichtig – rot, bleibt oben stehen, nicht wegklickbar")));
+      h("label", null, "Anzeige", h("select", { onchange: (e) => { z.art = e.target.value; aktualisieren(); } },
+        h("option", { value: "benachrichtigung", selected: z.art !== "fenster" ? true : null }, "Systembenachrichtigung"),
+        h("option", { value: "fenster", selected: z.art === "fenster" ? true : null }, "Großes Fenster über allem"))),
+      h("label", { class: "haken" }, h("input", { type: "checkbox", checked: z.wichtig ? true : null, onchange: (e) => { z.wichtig = e.target.checked; aktualisieren(); } }), "Wichtig – mit Ton, nicht wegklickbar")));
   };
   zeitZeichnen();
 
@@ -530,7 +533,7 @@ async function meldungenSeite() {
     if (!ziele.length) return melden("Bitte wählen, wo die Mitteilung erscheinen soll.", true);
     e.target.disabled = true;
     try {
-      await api("/api/meldungen", { methode: "POST", body: { titel: z.titel, html: editor.innerHTML, von, bis, ziele, wichtig: z.wichtig } });
+      await api("/api/meldungen", { methode: "POST", body: { titel: z.titel, html: editor.innerHTML, von, bis, ziele, wichtig: z.wichtig, art: z.art } });
       Z.meldungEntwurf = null;
       melden(von > Date.now() + 60_000 ? `Geplant für ${zeitpunkt(von)}.` : "Gesendet – die Boards zeigen sie innerhalb von 2 Minuten.");
       meldungenSeite();
@@ -542,7 +545,7 @@ async function meldungenSeite() {
   const eintrag = (m) => {
     const text = h("div", { class: "m-text" }); text.innerHTML = m.html; // vom Server gesäubert (nur b/i/u/h2/h3/Listen/Farbe)
     return h("div", { class: "meldung" + (m.wichtig ? " wichtig" : "") },
-      h("div", { class: "m-kopf" }, m.titel ? h("b", null, m.titel) : null, h("span", { class: "klein" }, `${zeitpunkt(m.von)} – ${new Date(m.bis).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} · ${m.ziele.map(zielText).join(", ")} · von ${m.autor || "?"}`)),
+      h("div", { class: "m-kopf" }, m.titel ? h("b", null, m.titel) : null, h("span", { class: "klein" }, `${zeitpunkt(m.von)} – ${new Date(m.bis).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} · ${m.ziele.map(zielText).join(", ")} · ${m.art === "fenster" ? "Fenster" : "Benachrichtigung"}${m.wichtig ? " · wichtig" : ""} · von ${m.autor || "?"}`)),
       text,
       m.bis > jetzt ? h("button", { class: "knopf klein gefahr", onclick: async () => {
         if (!confirm("Diese Mitteilung jetzt beenden? Sie verschwindet von den Boards (innerhalb von 2 Minuten).")) return;
@@ -552,7 +555,7 @@ async function meldungenSeite() {
 
   rahmen("meldungen",
     h("div", { class: "titelzeile" }, h("h1", null, "Mitteilungen an die Boards")),
-    h("p", { class: "leise" }, "Erscheint auf den Boards groß über allem, was gerade läuft – zur gewählten Zeit und so lange wie eingestellt. Die Boards schauen alle 2 Minuten nach (DammLauncher ab 26.12.11)."),
+    h("p", { class: "leise" }, "Erscheint auf den Boards zur gewählten Zeit und so lange wie eingestellt – als Systembenachrichtigung oder als großes Fenster über allem. Erlaubt ein Board keine Benachrichtigungen, zeigt es automatisch das Fenster. Die Boards schauen alle 2 Minuten nach (DammLauncher ab 26.12.12)."),
     h("div", { class: "raster r21" },
       h("section", { class: "karte" }, h("h2", null, "Neue Mitteilung"),
         h("label", { class: "feld" }, h("span", null, "Überschrift (optional)"), h("input", { value: z.titel, maxlength: "80", oninput: (e) => { z.titel = e.target.value; aktualisieren(); } })),
@@ -560,7 +563,7 @@ async function meldungenSeite() {
         h("div", { class: "gruppe-titel abstand" }, "Wo?"), zielBereich,
         h("div", { class: "gruppe-titel abstand" }, "Wann und wie lange?"), zeitBereich,
         h("div", { class: "knopfreihe abstand" }, h("button", { class: "knopf haupt", onclick: senden }, "Senden"))),
-      h("section", { class: "karte" }, h("h2", null, "Vorschau"), h("div", { class: "unter" }, "So ungefähr sieht es am Board aus"), vorschau)),
+      h("section", { class: "karte" }, h("h2", null, "Vorschau"), h("div", { class: "unter" }, "So ungefähr sieht das große Fenster am Board aus (auch der Rückfall, wenn Benachrichtigungen nicht gehen)"), vorschau)),
     gruppen.map(([titel, l]) => l.length ? h("section", { class: "karte" }, h("h2", null, titel), h("div", { class: "meldungen" }, l.map(eintrag))) : null));
   aktualisieren();
 }

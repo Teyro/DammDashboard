@@ -24,6 +24,10 @@ test("Mitteilung prüfen", () => {
   const m = meldungPruefen({ titel: " Hitzefrei ", html: "<b>Heute</b> früher Schluss", von: jetzt, bis: jetzt + 3600e3, ziele: ["haus:Haus 1", "board:Haus 2/Board 2a", "quatsch", "board:../x"] }, jetzt);
   assert.deepEqual(m.ziele, ["haus:Haus 1", "board:Haus 2/Board 2a"]);
   assert.equal(m.titel, "Hitzefrei");
+  assert.equal(m.wichtig, true, "Standard: wichtig");
+  assert.equal(m.art, "benachrichtigung", "Standard: Systembenachrichtigung");
+  const f = meldungPruefen({ html: "x", von: jetzt, bis: jetzt + 1, ziele: ["alle"], wichtig: false, art: "fenster" }, jetzt);
+  assert.deepEqual([f.wichtig, f.art], [false, "fenster"]);
   assert.deepEqual(meldungPruefen({ html: "x", von: jetzt, bis: jetzt + 1, ziele: ["alle", "haus:Haus 1"] }, jetzt).ziele, ["alle"]);
   assert.throws(() => meldungPruefen({ html: "<b> </b>", von: jetzt, bis: jetzt + 1, ziele: ["alle"] }, jetzt), /Text/);
   assert.throws(() => meldungPruefen({ html: "x", von: jetzt, bis: jetzt, ziele: ["alle"] }, jetzt), /Ende/);
