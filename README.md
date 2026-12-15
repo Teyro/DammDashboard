@@ -18,7 +18,7 @@ Statistik und App-Sperren der Schul-Boards (DammLauncher) – liest direkt aus d
    von [`docker-compose.yml`](docker-compose.yml) einfügen. Links beim Port den Port eintragen, auf den der Reverse-Proxy
    für `dashboard.sonnenfleckenentferner.de` zeigt (alten Container vorher stoppen).
 2. Starten. Im **Protokoll** des Containers steht beim ersten Start das Passwort für den Benutzer `admin`.
-3. Anmelden → **Einstellungen → Nextcloud**: Server `https://nextcloud.teyro.synology.me`, Benutzer `clevertouch`,
+3. Anmelden → **Einstellungen → Nextcloud**: Server `https://cloudfiles.s5586.schuldock.de`, Benutzer, Benutzer-ID, Datenordner `NAS/cleverTouch/App Daten`,
    App-Passwort, „Verbindung testen“, Speichern.
 4. **Einstellungen → Mein Konto** Passwort ändern, **Passkeys** hinzufügen, unter **Benutzer** weitere Zugänge anlegen.
 

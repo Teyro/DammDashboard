@@ -13,7 +13,7 @@ services:
       ERSTER_BENUTZER: admin
       # ERSTES_PASSWORT: ...  # leer lassen → steht beim ersten Start im Protokoll des Containers
       # Optional, sonst in der Oberfläche unter Einstellungen → Nextcloud:
-      # NEXTCLOUD_SERVER: https://nextcloud.teyro.synology.me
+      # NEXTCLOUD_SERVER: https://cloudfiles.s5586.schuldock.de
       # NEXTCLOUD_BENUTZER: clevertouch
       # NEXTCLOUD_PASSWORT: ...
       # NEXTCLOUD_BENUTZER_ID: ...                 # nur falls die WebDAV-ID anders ist als der Benutzer (Schuldock)

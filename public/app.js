@@ -1036,7 +1036,7 @@ async function seiteBenutzer(el) {
 
 async function seiteNextcloud(el) {
   const e = await api("/api/einstellungen");
-  const [fS, iS] = feld("Server", { value: e.server, placeholder: "https://nextcloud.teyro.synology.me", required: true, inputmode: "url", autocomplete: "off" });
+  const [fS, iS] = feld("Server", { value: e.server, placeholder: "https://cloudfiles.s5586.schuldock.de", required: true, inputmode: "url", autocomplete: "off" });
   const [fB, iB] = feld("Benutzer", { value: e.benutzer, placeholder: "clevertouch", required: true, autocomplete: "off" });
   const [fP, iP] = feld("App-Passwort", { type: "password", placeholder: e.passwortGesetzt ? "•••••••• (unverändert)" : "App-Passwort aus der Nextcloud", autocomplete: "new-password" });
   const [fId, iId] = feld("Benutzer-ID (nur falls anders als der Benutzer, z. B. Schuldock)", { value: e.benutzerId, placeholder: "steht in der WebDAV-Adresse hinter /files/", autocomplete: "off" });
