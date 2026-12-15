@@ -180,7 +180,7 @@ const einstellungenOhnePasswort = () => { const e = daten.einstellungen(); retur
 route("GET", "/api/einstellungen", false, async () => einstellungenOhnePasswort());
 route("POST", "/api/einstellungen", false, async (req, res, { body }) => { daten.einstellungenSetzen(body); return einstellungenOhnePasswort(); });
 route("POST", "/api/einstellungen/test", false, async (req, res, { body }) => {
-  const e = { ...daten.einstellungen(), ...Object.fromEntries(Object.entries(body).filter(([, v]) => typeof v === "string" && v)) };
+  const e = { ...daten.einstellungen(), ...Object.fromEntries(Object.entries(body).filter(([k, v]) => typeof v === "string" && (v || k === "wurzel" || k === "benutzerId"))) };
   try {
     const nc = daten.nc(e);
     const s = await nc.liste(e.statistik), l = await nc.liste(e.launcher);

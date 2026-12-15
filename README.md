@@ -32,6 +32,8 @@ Die Daten liegen im Volume `daten` und bleiben erhalten.
 | `DASHBOARD_URL` | öffentliche Adresse, z. B. `https://dashboard.sonnenfleckenentferner.de` – Passkeys gelten nur für diese Domain |
 | `ERSTER_BENUTZER`, `ERSTES_PASSWORT` | nur beim allerersten Start; ohne Passwort wird eins erzeugt und ins Protokoll geschrieben |
 | `NEXTCLOUD_SERVER`, `NEXTCLOUD_BENUTZER`, `NEXTCLOUD_PASSWORT` | Vorgabe, bis in der Oberfläche etwas gespeichert ist |
+| `NEXTCLOUD_BENUTZER_ID` | Benutzer im WebDAV-Pfad, nur falls anders als der Anmeldename (Schuldock) |
+| `NEXTCLOUD_WURZEL` | gemeinsamer Datenordner, z. B. `NAS/cleverTouch/App Daten`; leer = Hauptordner des Kontos |
 | `PORT`, `DATEN` | Port (8080) und Datenordner (`/daten`) |
 
 ## Entwickeln

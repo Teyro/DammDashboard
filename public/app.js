@@ -1039,16 +1039,18 @@ async function seiteNextcloud(el) {
   const [fS, iS] = feld("Server", { value: e.server, placeholder: "https://nextcloud.teyro.synology.me", required: true, inputmode: "url", autocomplete: "off" });
   const [fB, iB] = feld("Benutzer", { value: e.benutzer, placeholder: "clevertouch", required: true, autocomplete: "off" });
   const [fP, iP] = feld("App-Passwort", { type: "password", placeholder: e.passwortGesetzt ? "•••••••• (unverändert)" : "App-Passwort aus der Nextcloud", autocomplete: "new-password" });
+  const [fId, iId] = feld("Benutzer-ID (nur falls anders als der Benutzer, z. B. Schuldock)", { value: e.benutzerId, placeholder: "steht in der WebDAV-Adresse hinter /files/", autocomplete: "off" });
+  const [fW, iW] = feld("Datenordner (leer = Hauptordner)", { value: e.wurzel, placeholder: "NAS/cleverTouch/App Daten", autocomplete: "off" });
   const [fSt, iSt] = feld("Ordner der Statistik", { value: e.statistik, required: true });
   const [fL, iL] = feld("Ordner der App-Sperren", { value: e.launcher, required: true });
   const ergebnis = h("div", { class: "klein", role: "status" });
-  const werte = () => ({ server: iS.value, benutzer: iB.value, passwort: iP.value, statistik: iSt.value, launcher: iL.value });
+  const werte = () => ({ server: iS.value, benutzer: iB.value, benutzerId: iId.value, wurzel: iW.value, passwort: iP.value, statistik: iSt.value, launcher: iL.value });
   el.append(
     h("p", { class: "leise" }, "Die Boards laden ihre Statistik in das Nextcloud-Konto aus DammTable (Ordner „Statistik/<Haus>/<Board>“). Hier dasselbe Konto eintragen. Am besten ein App-Passwort (Nextcloud → Einstellungen → Sicherheit)."),
     h("div", { class: "gruppe" }, h("div", { class: "inhalt" }, formular(async () => {
       await api("/api/einstellungen", { methode: "POST", body: werte() });
       melden("Gespeichert – Daten werden neu geholt."); iP.value = ""; await neuLaden(false);
-    }, fS, fB, fP, fSt, fL, ergebnis,
+    }, fS, fB, fId, fP, fW, fSt, fL, ergebnis,
     h("div", { class: "knopfreihe" },
       h("button", { class: "knopf", type: "button", onclick: async (ev) => { ev.target.disabled = true; ergebnis.textContent = "Prüfe …"; try { const r = await api("/api/einstellungen/test", { methode: "POST", body: werte() }); ergebnis.textContent = (r.ok ? "✓ " : "✕ ") + r.text; ergebnis.className = "klein st " + (r.ok ? "gut" : "krit"); } catch (err) { ergebnis.textContent = err.message; } ev.target.disabled = false; } }, "Verbindung testen"),
       h("button", { class: "knopf haupt", type: "submit" }, "Speichern"))))));

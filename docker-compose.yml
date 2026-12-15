@@ -16,6 +16,8 @@ services:
       # NEXTCLOUD_SERVER: https://nextcloud.teyro.synology.me
       # NEXTCLOUD_BENUTZER: clevertouch
       # NEXTCLOUD_PASSWORT: ...
+      # NEXTCLOUD_BENUTZER_ID: ...                 # nur falls die WebDAV-ID anders ist als der Benutzer (Schuldock)
+      # NEXTCLOUD_WURZEL: NAS/cleverTouch/App Daten  # gemeinsamer Datenordner; leer = Hauptordner
     volumes:
       - daten:/daten         # Benutzer, Passkeys, Einstellungen, Verlauf, App-Symbole
 
