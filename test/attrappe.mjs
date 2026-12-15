@@ -41,6 +41,7 @@ export function attrappe(dateien = beispielDateien(), passwort = "geheim") {
     }
     if (req.method === "GET") { if (!dateien.has(pfad)) { res.writeHead(404); return res.end(); } res.writeHead(200); return res.end(dateien.get(pfad)); }
     if (req.method === "MKCOL") { res.writeHead(ordner(pfad) ? 405 : 201); return res.end(); }
+    if (req.method === "DELETE") { const da = ordner(pfad) || dateien.has(pfad); for (const k of [...dateien.keys()]) if (k === pfad || k.startsWith(pfad + "/")) dateien.delete(k); res.writeHead(da ? 204 : 404); return res.end(); }
     if (req.method === "PUT") { dateien.set(pfad, body); res.writeHead(201); return res.end(); }
     res.writeHead(405); res.end();
   });

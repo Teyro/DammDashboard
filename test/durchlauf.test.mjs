@@ -107,3 +107,13 @@ test("anmelden, Daten, Symbol-Ersatz, Sperren, Benutzer", async () => {
   assert.equal((await api("/api/daten")).status, 401);
   assert.equal((await api("/api/login", { methode: "POST", body: { benutzer: "BEA", passwort: "12345678" } })).status, 200);
 });
+
+test("Test-Board entfernen löscht es auch in der Nextcloud – es kommt nicht wieder", async () => {
+  dateien.set("Statistik/Test/Test/nutzung.json", JSON.stringify({ format: 2, board: "Test", kennung: "test", erstellt: Date.now(), tage: [] }));
+  assert.ok((await api("/api/daten?neu=1")).j.boards.some((b) => b.id === "test"));
+  assert.equal((await api("/api/daten/board/test", { methode: "DELETE" })).j.ok, true);
+  assert.ok(![...dateien.keys()].some((k) => k.startsWith("Statistik/Test")), "Ordner Test (samt leerem Haus) gelöscht");
+  const d = (await api("/api/daten?neu=1")).j;
+  assert.ok(!d.boards.some((b) => b.id === "test"));
+  assert.equal(d.boards.length, 7);
+});

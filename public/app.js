@@ -296,19 +296,20 @@ function uebersicht() {
   const top = k.appListe[0];
   const leerlauf = Math.max(0, k.an - k.app);
 
-  // Hinweise
-  const hinweise = [];
+  // Hinweise, nach Art gruppiert: [Symbol, Klasse, Überschrift, Einträge [Text, Board]]
+  const gruppen = [["✕", "krit", "Melden sich nicht", []], ["▲", "warn", "Veraltete Damm-Apps", []], ["▲", "warn", "Viel Leerlauf", []], ["☾", "warn", "Nach 17 Uhr an", []]];
   for (const b of gefiltert) {
     const std = (Date.now() - b.erstellt) / 36e5;
-    if (std > 72) hinweise.push([h("span", { class: "st krit" }, "✕"), `${b.board} (${b.haus}) meldet sich seit ${Math.round(std / 24)} Tagen nicht.`, b]);
-    else if (veraltet(b).length) hinweise.push([h("span", { class: "st warn" }, "▲"), `${b.board}: ${veraltet(b).map((a) => `${a.name} ${a.version} (neu: ${a.neu})`).join(", ")}.`, b]);
-    else if (D_alt(b)) hinweise.push([h("span", { class: "st warn" }, "▲"), `${b.board} hat noch DammLauncher ${b.version} (neu: ${Z.D.neuesteVersion}).`, b]);
+    if (std > 72) gruppen[0][3].push([`${b.board} (${b.haus}) meldet sich seit ${Math.round(std / 24)} Tagen nicht.`, b]);
+    else if (veraltet(b).length) gruppen[1][3].push([`${b.board}: ${veraltet(b).map((a) => `${a.name} ${a.version} (neu: ${a.neu})`).join(", ")}.`, b]);
+    else if (D_alt(b)) gruppen[1][3].push([`${b.board} hat noch DammLauncher ${b.version} (neu: ${Z.D.neuesteVersion}).`, b]);
   }
   for (const [bi, x] of k.proBoard) {
-    if (x.an > 120 && x.app / x.an < 0.2) hinweise.push([h("span", { class: "st warn" }, "▲"), `${Z.D.boards[bi].board} war ${dauer(x.an - x.app)} an, ohne dass eine App offen war (${prozent(x.an - x.app, x.an)} Leerlauf).`, Z.D.boards[bi]]);
+    if (x.an > 120 && x.app / x.an < 0.2) gruppen[2][3].push([`${Z.D.boards[bi].board} war ${dauer(x.an - x.app)} an, ohne dass eine App offen war (${prozent(x.an - x.app, x.an)} Leerlauf).`, Z.D.boards[bi]]);
     const spaet = x.la.filter((m) => m >= 17 * 60).length;
-    if (spaet) hinweise.push([h("span", { class: "st warn" }, "☾"), `${Z.D.boards[bi].board} lief an ${spaet} Tag${spaet > 1 ? "en" : ""} nach 17 Uhr.`, Z.D.boards[bi]]);
+    if (spaet) gruppen[3][3].push([`${Z.D.boards[bi].board} lief an ${spaet} Tag${spaet > 1 ? "en" : ""} nach 17 Uhr.`, Z.D.boards[bi]]);
   }
+  const hinweise = gruppen.filter((g) => g[3].length);
 
   const wochentage = [1, 2, 3, 4, 5, 6, 0].map((wt) => k.proWT.get(wt)).filter(Boolean);
   const haeuser = [...k.proHaus.values()].sort((a, b) => vergleich(a.haus, b.haus));
@@ -323,7 +324,13 @@ function uebersicht() {
       kachel("App-Zeit", dauer(k.app), `${prozent(k.app, k.an)} der Einschaltzeit `, deltaText(k.app, v.app)),
       kachel("Leerlauf", dauer(leerlauf), "an, aber keine App offen"),
       kachel("App-Starts", zahl(k.starts), k.boardTage ? `Ø ${zahl(k.starts / k.boardTage)} je Board und Tag ` : "", deltaText(k.starts, v.starts)),
-      kachel("Meistgenutzte App", top ? [appSymbol(top.ai), appName(top.ai)] : "–", top ? `${dauer(top.min)} · ${prozent(top.min, k.app)} der App-Zeit` : "")),
+      kachel("Meistgenutzte App", top ? [appSymbol(top.ai), appName(top.ai)] : "–", top ? `${dauer(top.min)} · ${prozent(top.min, k.app)} der App-Zeit` : ""),
+      kachel("Ø Tagesablauf", k.ea.length ? `${uhr(mittel(k.ea))} – ${uhr(mittel(k.la))}` : "–", k.ea.length ? `frühestens ${uhr(Math.min(...k.ea))} · spätestens ${uhr(Math.max(...k.la, 0))}` : "noch keine Uhrzeiten")),
+    h("section", { class: "karte" }, h("h2", null, "Hinweise"), h("div", { class: "unter" }, "Was auffällt – antippen zum Aufklappen"),
+      hinweise.length ? h("div", { class: "hinweisgruppen" }, hinweise.map(([ic, kl, titel, l]) => h("details", { open: kl === "krit" ? true : null },
+        h("summary", null, h("span", { class: "st " + kl }, ic), " ", h("b", null, titel), h("span", { class: "anzahl" }, String(l.length))),
+        h("div", { class: "hinweisliste" }, l.map(([text, b]) => h("div", { class: "eintrag" }, h("a", { href: "#board/" + b.i }, text)))))))
+        : h("div", { class: "leer" }, "✓ Alles unauffällig.")),
     h("div", { class: "raster r21" },
       h("section", { class: "karte" }, h("h2", null, "Nutzung pro Tag"), h("div", { class: "unter" }, "Summe der gewählten Boards"),
         h("div", { class: "legende" }, h("span", null, h("i", { class: "l-hell" }), "eingeschaltet"), h("span", null, h("i", { class: "l-blau" }), "davon App-Zeit")),
@@ -332,21 +339,13 @@ function uebersicht() {
       h("section", { class: "karte" }, h("h2", null, "Meistgenutzte Apps"), h("div", { class: "unter" }, "nach Minuten"),
         balken(k.appListe.slice(0, 8).map((a) => ({ label: appName(a.ai), icon: appSymbol(a.ai), wert: a.min, text: dauer(a.min), klick: () => { location.hash = "app/" + a.ai; },
           tip: [appName(a.ai), `${dauer(a.min)} · ${zahl(a.starts)}× gestartet`, `auf ${a.boards.size} Board${a.boards.size === 1 ? "" : "s"}`] }))))),
-    h("div", { class: "raster r3" },
+    h("div", { class: "raster r2" },
       h("section", { class: "karte" }, h("h2", null, "Wochentage"), h("div", { class: "unter" }, "Ø App-Zeit je Board, wenn es an war"),
         balken(wochentage.map((w) => ({ label: ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"][w.wt], wert: w.app / w.tage, text: dauer(w.app / w.tage),
           tip: [["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"][w.wt], `Ø App-Zeit ${dauer(w.app / w.tage)}`, `Ø eingeschaltet ${dauer(w.an / w.tage)}`, `${w.tage} Board-Tage`] })))),
       h("section", { class: "karte" }, h("h2", null, "Häuser im Vergleich"), h("div", { class: "unter" }, "Ø App-Zeit je Board und Tag"),
         balken(haeuser.filter((x) => x.tage).map((x) => ({ label: x.haus, wert: x.app / x.tage, text: dauer(x.app / x.tage), klick: () => filterSetzen({ haus: x.haus, board: "" }),
-          tip: [x.haus, `${x.boards.size} Boards aktiv`, `App-Zeit gesamt ${dauer(x.app)}`, `Eingeschaltet gesamt ${dauer(x.an)}`] })))),
-      h("section", { class: "karte" }, h("h2", null, "Tagesablauf"), h("div", { class: "unter" }, "Ø Uhrzeiten der gewählten Boards"),
-        h("div", { class: "kacheln" },
-          kachel("Ø eingeschaltet", uhr(mittel(k.ea))),
-          kachel("Ø ausgeschaltet", uhr(mittel(k.la)))),
-        h("div", { class: "klein" }, k.ea.length ? `Frühestes Einschalten: ${uhr(Math.min(...k.ea))} · spätestes Ausschalten: ${uhr(Math.max(...k.la, 0))}` : "Noch keine Uhrzeiten im Zeitraum."))),
-    h("section", { class: "karte" }, h("h2", null, "Hinweise"), h("div", { class: "unter" }, "Was auffällt"),
-      hinweise.length ? h("div", { class: "hinweisliste" }, hinweise.slice(0, 20).map(([ic, text, b]) => h("div", { class: "eintrag" }, ic, h("a", { href: "#board/" + b.i }, text))))
-        : h("div", { class: "leer" }, "✓ Alles unauffällig.")),
+          tip: [x.haus, `${x.boards.size} Boards aktiv`, `App-Zeit gesamt ${dauer(x.app)}`, `Eingeschaltet gesamt ${dauer(x.an)}`] }))))),
     h("div", { class: "raster" }, h("section", { class: "karte" }, h("h2", null, "Boards × Tage"), h("div", { class: "unter" }, "App-Zeit je Board und Tag"),
       waermekarte(gefiltert.map((b) => b.i).sort((a, b) => vergleich(Z.D.boards[a].haus + Z.D.boards[a].board, Z.D.boards[b].haus + Z.D.boards[b].board)),
         tageReihe(zr, 42), (b, d) => tagVon(b, d)?.app,
@@ -699,7 +698,7 @@ function boardSeite(bi) {
           h("td", null, h("div", { class: "symbolreihe" }, [...t.apps].sort((a, c) => c[1] - a[1]).slice(0, 8).map(([ai, min]) => h("span", { tip: [appName(ai), dauer(min)] }, appSymbol(ai))))))))))),
     h("p", { class: "klein" }, `Ordner in der Nextcloud: ${b.ordner} · letzte Meldung ${zeitpunkt(b.erstellt)} `,
       h("button", { class: "knopf klein gefahr", onclick: async () => {
-        if (!confirm(`„${b.board}“ aus dem Verlauf des Dashboards entfernen? (Die Dateien in der Nextcloud bleiben. Meldet sich das Board wieder, taucht es wieder auf.)`)) return;
+        if (!confirm(`„${b.board}“ aus dem Verlauf des Dashboards entfernen? (Sein Ordner „Statistik/${b.ordner}“ in der Nextcloud wird mit gelöscht. Meldet sich das Board wieder, taucht es wieder auf.)`)) return;
         await api("/api/daten/board/" + encodeURIComponent(b.id), { methode: "DELETE" }); await laden(); location.hash = "boards";
       } }, "Aus dem Dashboard entfernen")));
 }
