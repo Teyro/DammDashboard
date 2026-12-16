@@ -117,3 +117,15 @@ test("Test-Board entfernen löscht es auch in der Nextcloud – es kommt nicht w
   assert.ok(!d.boards.some((b) => b.id === "test"));
   assert.equal(d.boards.length, 7);
 });
+
+test("Schnellmodus steht in meldungen.json und lässt Mitteilungen in Ruhe", async () => {
+  assert.equal((await api("/api/login", { methode: "POST", body: { benutzer: "admin", passwort: "startpasswort" } })).status, 200);
+  assert.equal((await api("/api/schnell", { methode: "POST", body: { ziel: "haus:Haus 1", minuten: 60 } })).status, 200);
+  assert.equal((await api("/api/schnell", { methode: "POST", body: { ziel: "../x", minuten: 60 } })).status >= 400, true);
+  const j = JSON.parse(dateien.get("DammLauncher/meldungen.json"));
+  assert.equal(j.schnell.length, 1);
+  assert.equal(j.schnell[0].ziel, "haus:Haus 1");
+  assert.ok(j.schnell[0].bis > Date.now() + 59 * 60_000);
+  assert.ok(Array.isArray(j.meldungen));
+  assert.equal((await api("/api/schnell", { methode: "POST", body: { ziel: "haus:Haus 1", minuten: 0 } })).j.length, 0);
+});

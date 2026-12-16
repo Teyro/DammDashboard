@@ -207,6 +207,8 @@ route("POST", "/api/sperren", false, async (req, res, { body }) => {
 const nc = (f) => async (...a) => { try { return await f(...a); } catch (e) { throw e instanceof Fehler ? e : new Fehler(e.message); } };
 route("GET", "/api/meldungen", false, nc(async () => daten.meldungenLesen()));
 route("POST", "/api/meldungen", false, nc(async (req, res, { ich, body }) => daten.meldungNeu(body, ich.name)));
+route("GET", "/api/schnell", false, nc(async () => daten.schnellLesen()));
+route("POST", "/api/schnell", false, nc(async (req, res, { body }) => daten.schnellSetzen(body.ziel, body.minuten)));
 route("POST", "/api/meldungen/([\\w-]+)/beenden", false, nc(async (req, res, { m }) => daten.meldungBeenden(m[1])));
 
 // ---- Aufteilungen (auch Rolle „Vertretungsplan“)

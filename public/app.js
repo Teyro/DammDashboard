@@ -366,6 +366,17 @@ function punkt(b) {
   if (b.erstellt && min < 72 * 60) return ["warn", `zuletzt vor ${min < 1440 ? Math.round(min / 60) + " h" : Math.round(min / 1440) + " T."}`];
   return ["krit", b.erstellt ? `seit ${Math.round(min / 1440)} Tagen still` : "nie gemeldet"];
 }
+/** Schnellmodus: Boards melden sich eine Stunde lang alle 5 statt alle 30–45 Minuten (Ziel wie bei Mitteilungen) */
+function schnellKnopf(ziel, text = "⚡ 1 Stunde schnell") {
+  return h("button", { class: "knopf klein", title: "Eine Stunde lang alle 5 Minuten melden (sonst alle 30–45). Die Boards merken es bei ihrer nächsten Meldung.",
+    onclick: async () => {
+      try {
+        await api("/api/schnell", { methode: "POST", body: { ziel, minuten: 60 } });
+        melden(`Schnellmodus für „${zielText(ziel)}“ bis ${new Date(Date.now() + 36e5).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} – greift bei der nächsten Meldung der Boards (spätestens 45 min).`);
+      } catch (e) { melden(e.message, true); }
+    } }, text);
+}
+
 function haeuserSeite() {
   const heute = iso(new Date());
   const boards = Z.D.boards.filter((b) => !Z.filter.haus || b.haus === Z.filter.haus);
@@ -394,11 +405,12 @@ function haeuserSeite() {
     h("div", { class: "kacheln" },
       kachel("Gerade an", `${an} / ${boards.length}`, "Boards, die sich in den letzten 90 Minuten gemeldet haben"),
       kachel("Heute an", String(boards.filter((b) => tagVon(b.i, heute)).length), datumLang(heute))),
+    h("p", { class: "klein" }, "Die Boards melden sich nach dem Start und dann alle 30–45 Minuten. Zum Beobachten: ", schnellKnopf("alle", "⚡ ganze Schule 1 Stunde schnell")),
     h("div", { class: "legende" }, h("span", null, h("i", { class: "punkt gut" }), "gerade an"), h("span", null, h("i", { class: "punkt warn" }), "letzte 3 Tage"), h("span", null, h("i", { class: "punkt krit" }), "länger still")),
     h("div", { class: "haeuser" }, haeuser.map((haus) => {
       const liste = boards.filter((b) => b.haus === haus).sort((a, b) => vergleich(a.klasse || a.board, b.klasse || b.board));
       return h("section", { class: "karte" },
-        h("h2", null, haus), h("div", { class: "unter" }, `${liste.filter((b) => punkt(b)[0] === "gut").length} von ${liste.length} gerade an`),
+        h("div", { class: "karte-kopf" }, h("h2", null, haus), schnellKnopf("haus:" + haus)), h("div", { class: "unter" }, `${liste.filter((b) => punkt(b)[0] === "gut").length} von ${liste.length} gerade an`),
         h("div", { class: "klassen" }, liste.map(klasseKachel)));
     })));
 }
@@ -695,7 +707,7 @@ function boardSeite(bi) {
         h("thead", null, h("tr", null, h("th", null, "Datum"), h("th", { class: "z" }, "An"), h("th", { class: "z" }, "Aus"), h("th", { class: "z" }, "Eingeschaltet"), h("th", { class: "z" }, "App-Zeit"), h("th", null, "Apps"))),
         h("tbody", null, [...liste].reverse().map((t) => h("tr", null, h("td", null, datumKurz(t.datum)), h("td", { class: "z" }, uhr(t.ea)), h("td", { class: "z" }, uhr(t.la)), h("td", { class: "z" }, dauer(t.an)), h("td", { class: "z" }, dauer(t.app)),
           h("td", null, h("div", { class: "symbolreihe" }, [...t.apps].sort((a, c) => c[1] - a[1]).slice(0, 8).map(([ai, min]) => h("span", { tip: [appName(ai), dauer(min)] }, appSymbol(ai))))))))))),
-    h("p", { class: "klein" }, `Ordner in der Nextcloud: ${b.ordner} · letzte Meldung ${zeitpunkt(b.erstellt)} `,
+    h("p", { class: "klein" }, `Ordner in der Nextcloud: ${b.ordner} · letzte Meldung ${zeitpunkt(b.erstellt)} `, schnellKnopf("board:" + b.ordner), " ",
       h("button", { class: "knopf klein gefahr", onclick: async () => {
         if (!confirm(`„${b.board}“ aus dem Verlauf des Dashboards entfernen? (Sein Ordner „Statistik/${b.ordner}“ in der Nextcloud wird mit gelöscht. Meldet sich das Board wieder, taucht es wieder auf.)`)) return;
         await api("/api/daten/board/" + encodeURIComponent(b.id), { methode: "DELETE" }); await laden(); location.hash = "boards";
